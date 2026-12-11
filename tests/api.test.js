@@ -29,7 +29,7 @@ test('flujo completo: registro → diagnóstico → evidencia → revisión → 
   assert.equal(rm.status, 'diagnosis_completed');
   const blocking = rm.steps.filter((s) => s.blocking).map((s) => s.code).sort();
   assert.deepEqual(blocking, ['GAST-MANIPULACION', 'GEN-IDENT', 'GEN-TRANSPARENCIA']);
-  assert.equal(itemByCode(rm, 'GAST-RNT').applies, false, 'GAST-RNT no aplica bajo el umbral');
+  assert.equal(itemByCode(rm, 'GAST-RNT').blocking, false, 'el RNT de restaurantes es voluntario: no bloquea');
 
   const exp = await prov.post('/api/provider/me/experiences', EXPERIENCE);
   assert.equal(exp.status, 200);
@@ -193,7 +193,7 @@ test('un cambio de regla queda versionado, auditado y exige nueva revisión', as
   await assert.rejects(() => t.db.run('DELETE FROM audit_logs'), /solo inserción/);
   await assert.rejects(() => t.db.run('DELETE FROM evidence_reviews'), /solo inserción/);
   // Marcar como legal verificada exige URL oficial
-  const bad = await admin.post('/api/admin/rules/GEN-RUT/versions', { reason: 'Intento de marcar verificada sin fuente', changes: { classification: 'legal_verified' } });
+  const bad = await admin.post('/api/admin/rules/NAUT-TRIPULACION/versions', { reason: 'Intento de marcar verificada sin fuente', changes: { classification: 'legal_verified' } });
   assert.equal(bad.status, 400);
 });
 

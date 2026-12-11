@@ -22,6 +22,10 @@ Resultado de la última ejecución (11 de diciembre de 2026, Node 25.8.1, Window
 | `prestador2` publica su experiencia | OK |
 | Asistente en modo guiado con sugerencia | OK, cita una ficha real con su precio |
 
+## Interfaz bilingüe (manual, 11 de diciembre de 2026)
+
+Se recorrieron automáticamente en inglés las vistas públicas, de turista, de prestador, de revisor, de asesora y de editor, listando los textos que seguían en español. Quedan en español, a propósito, el contenido escrito por los prestadores (fichas, reseñas, contenido editorial demo), los nombres de barrios y las citas normativas.
+
 ## Pendientes
 
 - **Con la clave de IA:** probar el modo LLM en vivo (no se probó en esta sesión porque no había `OPENAI_API_KEY`).

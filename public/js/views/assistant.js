@@ -1,5 +1,6 @@
 // Asistente para turistas. Muestra fuentes (fichas) y exige confirmación explícita antes de crear solicitudes.
 import { api } from '../api.js';
+import { t, getLang } from '../i18n.js';
 import { html, raw, render, $, $$, esc, toast, cop } from '../ui.js';
 import { state, go } from '../state.js';
 
@@ -59,7 +60,7 @@ export async function view(main) {
     paint();
     chat.insertAdjacentHTML('beforeend', '<p class="muted typing">Buscando en el catálogo…</p>');
     try {
-      const res = await api.post('/api/assistant', { messages: history.map(({ role, content }) => ({ role, content })) });
+      const res = await api.post('/api/assistant', { messages: history.map(({ role, content }) => ({ role, content })), lang: getLang() });
       history.push({ role: 'assistant', content: res.reply, sources: res.sources, notice: res.notice, pending: res.pending_action });
     } catch (e) {
       history.push({ role: 'assistant', content: `No pude responder: ${e.message}` });
@@ -83,9 +84,9 @@ export async function view(main) {
       save(history); paint();
     }));
     $$('[data-propose]', chat).forEach((b) => b.addEventListener('click', async () => {
-      const size = Number(prompt(`¿Para cuántas personas es "${b.dataset.title}"?`, '2'));
+      const size = Number(prompt(t('¿Para cuántas personas es "{title}"?', { title: b.dataset.title }), '2'));
       if (!Number.isInteger(size) || size < 1) return;
-      const message = prompt('Mensaje para el prestador:', 'Hola, quisiera información sobre disponibilidad y condiciones.');
+      const message = prompt(t('Mensaje para el prestador:'), t('Hola, quisiera información sobre disponibilidad y condiciones.'));
       if (!message) return;
       try {
         const res = await api.post('/api/assistant/propose-request', { experience_id: Number(b.dataset.propose), group_size: size, message });

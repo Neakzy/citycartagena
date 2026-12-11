@@ -1,4 +1,6 @@
 // Utilidades de interfaz. Toda interpolación en `html` se escapa (prevención de XSS).
+import { getLang } from './i18n.js';
+const LOCALE = () => (getLang() === 'en' ? 'en-US' : 'es-CO');
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 
@@ -28,8 +30,8 @@ export function render(target, tpl) { target.innerHTML = String(tpl); }
 
 export const cop = (n) => `$${Number(n).toLocaleString('es-CO')}`;
 export const hours = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
-export const date = (iso) => (iso ? new Date(iso).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
-export const dateTime = (iso) => (iso ? new Date(iso).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+export const date = (iso) => (iso ? new Date(iso).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+export const dateTime = (iso) => (iso ? new Date(iso).toLocaleString(LOCALE(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 
 export function toast(message, kind = 'ok') {
   const el = document.createElement('div');

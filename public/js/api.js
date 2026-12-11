@@ -1,4 +1,5 @@
 // Cliente HTTP: mismo origen, cookie HttpOnly y token CSRF en cada petición que modifica datos.
+import { getLang } from './i18n.js';
 let csrf = null;
 export const setCsrf = (t) => { csrf = t; };
 
@@ -7,7 +8,7 @@ export class ApiError extends Error {
 }
 
 async function request(method, url, body, extraHeaders = {}) {
-  const headers = { Accept: 'application/json', ...extraHeaders };
+  const headers = { Accept: 'application/json', 'Accept-Language': getLang(), ...extraHeaders };
   if (method !== 'GET' && csrf) headers['X-CSRF-Token'] = csrf;
   let payload;
   if (body instanceof Blob || body instanceof ArrayBuffer) payload = body;
@@ -16,7 +17,7 @@ async function request(method, url, body, extraHeaders = {}) {
   try {
     res = await fetch(url, { method, headers, body: payload, credentials: 'same-origin' });
   } catch {
-    throw new ApiError(0, 'No hay conexión con el servidor. Revisa tu internet e intenta de nuevo.');
+    throw new ApiError(0, 'No hay conexión con el servidor. Revisa tu internet e intenta de nuevo.'); // traducido por i18n al mostrarse
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

@@ -118,6 +118,9 @@ CREATE TABLE requirement_rule_versions (
   verification_method    text NOT NULL,
   verifier_role          text NOT NULL DEFAULT 'document_reviewer',
   evidence_validity_days integer,
+  -- 'days' (usa evidence_validity_days) o 'rnt_annual': vence el 31 de marzo siguiente (renovación anual del RNT)
+  expiry_policy          text NOT NULL DEFAULT 'days' CHECK (expiry_policy IN ('days','rnt_annual')),
+  verified_on            text,
   effective_from         text NOT NULL,
   change_reason          text NOT NULL,
   created_by             integer REFERENCES users(id),

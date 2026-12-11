@@ -120,7 +120,8 @@ export function serveStatic(publicDir, pathname, res) {
   if (!stat || !stat.isFile()) return false;
   res.writeHead(200, {
     'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
-    'Cache-Control': path.extname(file) === '.html' ? 'no-cache' : 'public, max-age=300',
+    // Revalidar siempre: tras un despliegue nadie queda con JS/CSS desactualizado (los módulos no llevan hash)
+    'Cache-Control': 'no-cache',
   });
   fs.createReadStream(file).pipe(res);
   return true;

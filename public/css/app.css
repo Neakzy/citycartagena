@@ -234,3 +234,8 @@ details summary { cursor: pointer; font-weight: 600; margin: 6px 0; }
 .footer-grid { display: grid; gap: 8px; } @media (min-width: 860px) { .footer-grid { grid-template-columns: 1.2fr 1.2fr 1fr; gap: 24px; } }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+
+/* Selector de idioma */
+.lang-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; overflow: hidden; margin: 6px 8px 6px 0; }
+.lang-switch button { border: 0; background: transparent; padding: 5px 10px; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; color: var(--ink-2); }
+.lang-switch button[aria-pressed="true"] { background: var(--coral); color: #fff; }

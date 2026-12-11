@@ -44,10 +44,10 @@ async function sourcesFromText(db, text) {
 // ── Modo con LLM (OpenAI Chat Completions con tool calling; bucle manual con confirmación humana) ──
 const OPENAI_TOOLS = TOOL_DEFINITIONS.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } }));
 
-async function runLlm(ctx, history) {
+async function runLlm(ctx, history, lang = 'es') {
   const { default: OpenAI } = await import('openai');
   const client = new OpenAI({ apiKey: ctx.config.openaiKey, timeout: 30_000, maxRetries: 1 });
-  const messages = [{ role: 'system', content: SYSTEM_PROMPT }, ...history.map((m) => ({ role: m.role, content: m.content }))];
+  const messages = [{ role: 'system', content: `${SYSTEM_PROMPT}\n- Idioma de la interfaz del turista: ${lang === 'en' ? 'inglés (responde en inglés)' : 'español'}.` }, ...history.map((m) => ({ role: m.role, content: m.content }))];
   let pendingAction = null;
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
     const completion = await client.chat.completions.create({
@@ -85,13 +85,13 @@ async function runLlm(ctx, history) {
 
 // ── Modo guiado (sin LLM): interpretación por palabras clave + mismas herramientas ──
 const KEYWORDS = [
-  [['comida', 'comer', 'almuerzo', 'pescado', 'gastronom', 'cocina', 'coco', 'arroz', 'frito'], 'gastronomia'],
-  [['historia', 'cultura', 'recorrido', 'caminata', 'barrio', 'patrimonio'], 'cultura_historia'],
-  [['manglar', 'naturaleza', 'aves', 'eco'], 'naturaleza'],
-  [['canoa', 'bote', 'lancha', 'kayak', 'nautic', 'navegar', 'isla'], 'nautica'],
-  [['tambor', 'musica', 'baile', 'bullerengue', 'champeta'], 'comunitarias'],
-  [['artesan', 'taller', 'tejido'], 'artesania'],
-  [['playa'], 'playas_islas'],
+  [['comida', 'comer', 'almuerzo', 'pescado', 'gastronom', 'cocina', 'coco', 'arroz', 'frito', 'food', 'eat', 'lunch', 'fish', 'cook', 'coconut'], 'gastronomia'],
+  [['historia', 'cultura', 'recorrido', 'caminata', 'barrio', 'patrimonio', 'history', 'culture', 'walking tour', 'heritage', 'neighborhood'], 'cultura_historia'],
+  [['manglar', 'naturaleza', 'aves', 'eco', 'mangrove', 'nature', 'bird'], 'naturaleza'],
+  [['canoa', 'bote', 'lancha', 'kayak', 'nautic', 'navegar', 'isla', 'canoe', 'boat', 'island', 'sail'], 'nautica'],
+  [['tambor', 'musica', 'baile', 'bullerengue', 'champeta', 'drum', 'music', 'dance'], 'comunitarias'],
+  [['artesan', 'taller', 'tejido', 'craft', 'workshop'], 'artesania'],
+  [['playa', 'beach'], 'playas_islas'],
 ];
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
@@ -104,14 +104,24 @@ export function parseIntent(text) {
   const num = t.match(/\$?\s?(\d{2,3}[.,]?\d{3})/);
   if (mil) maxPrice = Number(mil[1]) * 1000;
   else if (num) maxPrice = Number(num[1].replace(/[.,]/g, ''));
-  const itinerary = /itinerario|plan|dia completo|un dia|ruta del dia|organiza/.test(t);
-  const community = /comunitari|comunidad/.test(t);
+  const itinerary = /itinerario|plan|dia completo|un dia|ruta del dia|organiza|itinerary|full day|one day/.test(t);
+  const community = /comunitari|comunidad|community/.test(t);
   return { categories, zone, maxPrice, itinerary, community };
 }
 
 function formatCOP(n) { return `$${Number(n).toLocaleString('es-CO')} COP`; }
 
-export async function guidedReply(db, text) {
+const CATEGORY_EN = { playas_islas: 'Beaches and islands', gastronomia: 'Food & gastronomy', cultura_historia: 'Culture and history', naturaleza: 'Nature and ecotourism', deportes_aventura: 'Sports and adventure', nautica: 'Nautical activities', comunitarias: 'Community experiences', eventos: 'Events', artesania: 'Crafts and workshops' };
+const UNIT_EN = { per_person: 'per person', per_group: 'per group', per_hour: 'per hour', per_activity: 'per activity' };
+const REASON_EN = { 'Impulso territorial: zona fuera del circuito turístico tradicional': 'territorial boost: area outside the traditional tourist circuit', 'Experiencia comunitaria': 'community experience' };
+const NOTES_EN = [
+  'Approximate times based only on each listing\'s duration.',
+  'A fixed 1-hour buffer is left between different areas: the platform does not calculate routes or travel times.',
+  'Real availability and the final price are confirmed directly with each provider.',
+];
+
+export async function guidedReply(db, text, lang = 'es') {
+  const en = lang === 'en';
   const intent = parseIntent(text);
   const base = { zone: intent.zone, max_price: intent.maxPrice, community: intent.community };
   let items = [];
@@ -119,22 +129,37 @@ export async function guidedReply(db, text) {
   else items = await searchExperiences(db, base);
   const seen = new Set();
   items = items.filter((e) => (seen.has(e.id) ? false : seen.add(e.id))).slice(0, 4);
-  const criteria = [intent.categories.length ? `tipo: ${intent.categories.map((c) => CATEGORIES.find((x) => x.code === c).name).join(', ')}` : null, intent.zone ? `zona: ${intent.zone}` : null, intent.maxPrice ? `precio informativo hasta ${formatCOP(intent.maxPrice)}` : null].filter(Boolean);
+  const catName = (c) => (en ? CATEGORY_EN[c] : CATEGORIES.find((x) => x.code === c).name);
+  const criteria = [
+    intent.categories.length ? `${en ? 'type' : 'tipo'}: ${intent.categories.map(catName).join(', ')}` : null,
+    intent.zone ? `${en ? 'area' : 'zona'}: ${intent.zone}` : null,
+    intent.maxPrice ? `${en ? 'reference price up to' : 'precio informativo hasta'} ${formatCOP(intent.maxPrice)}` : null,
+  ].filter(Boolean);
   if (!items.length) {
-    return { text: `No encontré experiencias publicadas${criteria.length ? ` con ${criteria.join(', ')}` : ''}. Prueba con otra zona o tipo de plan, o explora el catálogo completo.` };
+    return { text: en
+      ? `I didn't find published experiences${criteria.length ? ` with ${criteria.join(', ')}` : ''}. Try another area or type of plan, or browse the full catalog.`
+      : `No encontré experiencias publicadas${criteria.length ? ` con ${criteria.join(', ')}` : ''}. Prueba con otra zona o tipo de plan, o explora el catálogo completo.` };
   }
-  const lines = [`Encontré ${items.length} experiencia(s) publicada(s)${criteria.length ? ` (${criteria.join('; ')})` : ''}:`];
+  const lines = [en
+    ? `I found ${items.length} published experience(s)${criteria.length ? ` (${criteria.join('; ')})` : ''}:`
+    : `Encontré ${items.length} experiencia(s) publicada(s)${criteria.length ? ` (${criteria.join('; ')})` : ''}:`];
   for (const e of items) {
-    const why = e.ranking_reasons.filter((r) => r !== 'Coincide con tu búsqueda').join('; ');
-    lines.push(`• [exp:${e.id}] — ${e.zone}, ${formatCOP(e.price_amount)} ${e.price_unit_label} (informativo), ${Math.round(e.duration_minutes / 6) / 10} h.${why ? ` Por qué: ${why}.` : ''}${e.is_demo ? ' (dato demo)' : ''}`);
+    const reasons = e.ranking_reasons.filter((r) => r !== 'Coincide con tu búsqueda').map((r) => (en ? REASON_EN[r] || r : r)).join('; ');
+    const unit = en ? UNIT_EN[e.price_unit] : e.price_unit_label;
+    const hrs = Math.round(e.duration_minutes / 6) / 10;
+    lines.push(en
+      ? `• [exp:${e.id}] — ${e.zone}, ${formatCOP(e.price_amount)} ${unit} (reference), ${hrs} h.${reasons ? ` Why: ${reasons}.` : ''}${e.is_demo ? ' (demo data)' : ''}`
+      : `• [exp:${e.id}] — ${e.zone}, ${formatCOP(e.price_amount)} ${unit} (informativo), ${hrs} h.${reasons ? ` Por qué: ${reasons}.` : ''}${e.is_demo ? ' (dato demo)' : ''}`);
   }
   if (intent.itinerary && items.length > 1) {
     const it = await buildItinerary(db, items.slice(0, 3).map((e) => e.id));
-    lines.push('', 'Itinerario orientativo (agrupado por zona):');
-    for (const s of it.stops) lines.push(`${s.start}–${s.end} · [exp:${s.experience_id}] (${s.zone})`);
-    lines.push(...it.notes.map((n) => `Nota: ${n}`));
+    lines.push('', en ? 'Suggested itinerary (grouped by area):' : 'Itinerario orientativo (agrupado por zona):');
+    for (const st of it.stops) lines.push(`${st.start}–${st.end} · [exp:${st.experience_id}] (${st.zone})`);
+    lines.push(...(en ? NOTES_EN : it.notes).map((n) => `${en ? 'Note' : 'Nota'}: ${n}`));
   }
-  lines.push('', 'Los precios son informativos y se confirman con cada prestador. La plataforma no cobra ni confirma reservas.');
+  lines.push('', en
+    ? 'Prices are for reference and confirmed with each provider. The platform does not charge or confirm bookings.'
+    : 'Los precios son informativos y se confirman con cada prestador. La plataforma no cobra ni confirma reservas.');
   return { text: lines.join('\n') };
 }
 
@@ -148,6 +173,7 @@ export function register(router) {
     const lim = ctx.rateLimit(`assistant:${ctx.ip}`, 20, 60_000);
     if (!lim.allowed) throw new HttpError(429, 'Demasiadas consultas al asistente. Espera un momento.');
     const body = await readJson(ctx.req, 64 * 1024);
+    const lang = body.lang === 'en' ? 'en' : 'es';
     const msgs = Array.isArray(body.messages) ? body.messages : [];
     const history = msgs.slice(-12).filter((m) => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
       .map((m) => ({ role: m.role, content: m.content.slice(0, 2000) }));
@@ -157,14 +183,14 @@ export function register(router) {
     let reply; let mode = 'guided'; let notice = null;
     if (ctx.config.openaiKey) {
       try {
-        reply = await runLlm(ctx, history);
+        reply = await runLlm(ctx, history, lang);
         mode = 'llm';
       } catch (e) {
         log('error', 'assistant.llm_failed', { error: e?.constructor?.name, status: e?.status });
-        notice = 'La IA no está disponible en este momento; te respondo en modo guiado con el catálogo real.';
+        notice = lang === 'en' ? "AI isn't available right now; I'm answering in guided mode with the real catalog." : 'La IA no está disponible en este momento; te respondo en modo guiado con el catálogo real.';
       }
     }
-    if (!reply) reply = await guidedReply(ctx.db, history[history.length - 1].content);
+    if (!reply) reply = await guidedReply(ctx.db, history[history.length - 1].content, lang);
     const clean = await sanitizeReply(ctx.db, reply.text);
     return { mode, notice, reply: clean.text, sources: await sourcesFromText(ctx.db, clean.text), pending_action: reply.pendingAction || null };
   });

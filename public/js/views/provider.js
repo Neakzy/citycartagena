@@ -144,6 +144,7 @@ function stepCard(s, activityNames) {
             ${s.legal_basis ? html`<dt>Referencia normativa</dt><dd>${s.legal_basis}${s.article ? ` — ${s.article}` : ''}</dd>` : ''}
             <dt>Tipo de regla</dt><dd>${badge(...CLASSIFICATION[s.classification])}</dd>
             ${s.official_url ? html`<dt>Fuente oficial</dt><dd><a href="${s.official_url}" target="_blank" rel="noopener noreferrer">${s.official_url}</a></dd>` : ''}
+            ${s.verified_on ? html`<dt>Verificado en fuente oficial</dt><dd>${date(`${s.verified_on}T12:00:00`)}</dd>` : ''}
             <dt>Versión de la regla</dt><dd>v${s.rule_version}</dd>
           </dl>
         </details>
@@ -216,7 +217,7 @@ function experienceForm(cat, e = {}, publishable = []) {
       <div class="field"><label for="x-title">Título</label><input id="x-title" name="title" required minlength="5" maxlength="100" value="${e.title || ''}"></div>
       <div class="field"><label for="x-desc">Descripción</label><textarea id="x-desc" name="description" rows="4" required minlength="30" maxlength="2000">${e.description || ''}</textarea></div>
       <div class="two-col">
-        <div class="field"><label for="x-price">Precio informativo (COP)</label><input id="x-price" name="price_amount" type="number" min="0" step="1000" data-type="int" required value="${e.price_amount ?? ''}"></div>
+        <div class="field"><label for="x-price">Precio total informativo en pesos (COP), con impuestos incluidos</label><input id="x-price" name="price_amount" type="number" min="0" step="1000" data-type="int" required value="${e.price_amount ?? ''}"></div>
         <div class="field"><label for="x-unit">Unidad del precio</label><select id="x-unit" name="price_unit">${[['per_person', 'por persona'], ['per_group', 'por grupo'], ['per_hour', 'por hora'], ['per_activity', 'por actividad']].map(([v, l]) => html`<option value="${v}" ${opt(v, e.price_unit)}>${l}</option>`)}</select></div>
       </div>
       <div class="field"><label for="x-pn">Notas del precio (opcional)</label><input id="x-pn" name="price_notes" maxlength="300" value="${e.price_notes || ''}" placeholder="Ej.: niños menores de 6 años no pagan"></div>

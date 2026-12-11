@@ -2,6 +2,7 @@
 import { api } from '../api.js';
 import { html, raw, render, $, $$, cop, hours, date, toast, formData, submitting, badge, stars, cover, CLASSIFICATION } from '../ui.js';
 import { state, getCatalog, hasRole, go } from '../state.js';
+import { getLang } from '../i18n.js';
 
 const qs = () => new URLSearchParams(location.hash.split('?')[1] || '');
 
@@ -141,7 +142,8 @@ export async function experience(main, id) {
         <h1>${e.title}</h1>
         <p class="meta">${e.zone} · ${hours(e.duration_minutes)} · ${stars(e.rating.average, e.rating.count)}</p>
         <p class="chips">${e.community_based ? badge('Experiencia comunitaria', 'purple') : ''}${e.is_demo ? badge('Datos de demostración', 'muted') : ''}</p>
-        <p class="lead">${e.description}</p>
+        ${getLang() === 'en' ? html`<p class="note small">Las fichas se muestran en el idioma en que las escribió el prestador (español).</p>` : ''}
+        <p class="lead" lang="es">${e.description}</p>
         <div class="two-col">
           <section class="card"><h2>Incluye</h2><p>${e.includes}</p></section>
           <section class="card"><h2>No incluye</h2><p>${e.excludes}</p></section>
@@ -290,7 +292,7 @@ export async function indicators(main) {
       <div class="stat card"><span class="n">${m.demand.views_outside_traditional_zones_pct ?? '—'}${m.demand.views_outside_traditional_zones_pct == null ? '' : '%'}</span><span>Visitas a fichas fuera de zonas tradicionales</span></div>
       <div class="stat card"><span class="n">${m.trust.reviews_visible}</span><span>Reseñas visibles (todas con interacción confirmada)</span></div>
     </div>
-    <p class="small muted">${m.demand.note_requests} "Habilitado internamente" significa que cumple las reglas de publicación de la plataforma; no equivale a una autorización estatal.</p>
+    <p class="small muted"><span>${m.demand.note_requests}</span> <span>"Habilitado internamente" significa que cumple las reglas de publicación de la plataforma; no equivale a una autorización estatal.</span></p>
     <div class="two-col">
       <section class="card"><h2>Experiencias por zona</h2><table><thead><tr><th>Zona</th><th>Publicadas</th></tr></thead><tbody>${rows(m.experiences.by_zone)}</tbody></table></section>
       <section class="card"><h2>Experiencias por categoría</h2><table><thead><tr><th>Categoría</th><th>Publicadas</th></tr></thead><tbody>${rows(m.experiences.by_category)}</tbody></table></section>

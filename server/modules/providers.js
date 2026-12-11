@@ -28,7 +28,7 @@ export async function buildRoadmap(db, providerId) {
   const pick = (list, itemId) => list.filter((x) => x.compliance_item_id === itemId).map(({ compliance_item_id: _, ...x }) => x);
   const steps = ev.evaluation.results.map((r) => ({
     code: r.code, name: r.name, description: r.description, why: r.why_text, activity: r.activity_code, level: r.level,
-    classification: r.classification, legal_basis: r.legal_basis, article: r.article, authority: r.authority, official_url: r.official_url,
+    classification: r.classification, legal_basis: r.legal_basis, article: r.article, authority: r.authority, official_url: r.official_url, verified_on: r.verified_on,
     evidence_type: r.evidence_type, expected_evidence: r.expected_evidence, rule_version: r.version,
     applies: r.applies, applies_reason: r.applies_reason, needs_advice: r.needs_advice,
     status: r.evidence_type === 'none' && r.applies ? 'informative' : r.status, blocking: r.blocking,

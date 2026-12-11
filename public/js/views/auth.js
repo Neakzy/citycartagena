@@ -1,6 +1,6 @@
 // Registro, inicio de sesión y páginas de políticas.
 import { api } from '../api.js';
-import { html, render, $, $$, toast, formData, submitting } from '../ui.js';
+import { html, render, $, $$, toast, formData, submitting, date } from '../ui.js';
 import { refreshMe, go, state } from '../state.js';
 
 const DEMO = [
@@ -98,8 +98,8 @@ export async function privacy(main) {
     rights = html`
       <section class="card">
         <h2>Tus consentimientos y solicitudes</h2>
-        <ul>${data.consents.map((c) => html`<li>${{ account: 'Cuenta', provider_formalization: 'Formalización (prestador)', contact_requests: 'Solicitudes de contacto', analytics: 'Analítica' }[c.purpose]} — versión ${c.policy_version} — ${new Date(c.created_at).toLocaleDateString('es-CO')}</li>`)}</ul>
-        ${data.requests.length ? html`<h3>Solicitudes enviadas</h3><ul>${data.requests.map((r) => html`<li>${r.kind} · ${r.status} · ${new Date(r.created_at).toLocaleDateString('es-CO')}</li>`)}</ul>` : ''}
+        <ul>${data.consents.map((c) => html`<li>${{ account: 'Cuenta', provider_formalization: 'Formalización (prestador)', contact_requests: 'Solicitudes de contacto', analytics: 'Analítica' }[c.purpose]} — versión ${c.policy_version} — ${date(c.created_at)}</li>`)}</ul>
+        ${data.requests.length ? html`<h3>Solicitudes enviadas</h3><ul>${data.requests.map((r) => html`<li>${r.kind} · ${r.status} · ${date(r.created_at)}</li>`)}</ul>` : ''}
         <form id="rights-form" novalidate>
           <h3>Ejercer tus derechos</h3>
           <div class="field"><label for="dr-kind">Tipo de solicitud</label><select id="dr-kind" name="kind">
@@ -125,7 +125,7 @@ export async function privacy(main) {
       <h2>Lo que no hacemos</h2>
       <ul><li>No pedimos ni guardamos datos de tarjetas ni cuentas bancarias.</li><li>No vendemos tus datos.</li><li>No publicamos documentos de identidad, certificados ni teléfonos privados.</li></ul>
       <h2>Tus derechos</h2>
-      <p>Puedes conocer, actualizar, rectificar y suprimir tus datos, revocar la autorización y presentar quejas. ${state.me.user ? 'Usa el formulario de abajo.' : 'Inicia sesión para usar el formulario de solicitudes.'}</p>
+      <p><span>Puedes conocer, actualizar, rectificar y suprimir tus datos, revocar la autorización y presentar quejas.</span> <span>${state.me.user ? 'Usa el formulario de abajo.' : 'Inicia sesión para usar el formulario de solicitudes.'}</span></p>
     </article>
     ${rights}`);
   $('#rights-form')?.addEventListener('submit', async (ev) => {

@@ -48,7 +48,4 @@ export const DIAGNOSIS_QUESTIONS = [
   { code: 'own_vessel', activity: 'nautica', options: YNU,
     text: '¿La embarcación que usas es tuya o de tu empresa?',
     help: 'Si trabajas con la embarcación de otra persona, también necesitamos saber quién la opera.' },
-  { code: 'gastro_rnt_threshold', activity: 'gastronomia', options: YNU,
-    text: '¿Tus ingresos anuales superan el umbral que la norma fija para que un negocio gastronómico se inscriba en el RNT?',
-    help: 'Si no sabes, marca "No estoy seguro/a": un asesor lo revisa contigo.' },
 ];

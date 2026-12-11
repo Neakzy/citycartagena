@@ -1,5 +1,6 @@
 // Panel del turista, detalle de solicitud (compartido con el prestador) y notificaciones.
 import { api } from '../api.js';
+import { t } from '../i18n.js';
 import { html, render, $, $$, toast, formData, submitting, badge, dateTime, date, REQUEST_STATUS_TONE } from '../ui.js';
 import { state, requireLogin } from '../state.js';
 
@@ -78,10 +79,10 @@ export async function requestDetail(main, id) {
   $$('[data-action]').forEach((b) => b.addEventListener('click', async () => {
     let message = '';
     if (b.dataset.action === 'reject') {
-      message = prompt('Cuéntale al turista el motivo (p. ej., no hay cupo esa fecha):') || '';
+      message = prompt(t('Cuéntale al turista el motivo (p. ej., no hay cupo esa fecha):')) || '';
       if (message.trim().length < 2) { toast('Escribe un motivo para rechazar.', 'error'); return; }
     }
-    if (b.dataset.action === 'cancel' && !confirm('¿Cancelar esta solicitud?')) return;
+    if (b.dataset.action === 'cancel' && !confirm(t('¿Cancelar esta solicitud?'))) return;
     try {
       await api.post(`/api/requests/${id}/action`, { action: b.dataset.action, message });
       toast('Solicitud actualizada.');

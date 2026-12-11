@@ -20,7 +20,8 @@ Prototipo del **Reto 1 “Turismo con sello local: turismo inclusivo y formal”
 - **Sin pagos.** No hay checkout, carrito, comisiones, billeteras ni datos financieros. El acuerdo comercial ocurre fuera de la plataforma.
 - **Sin geolocalización.** Por decisión del equipo no hay mapas, PostGIS ni cálculo de rutas: el descubrimiento es por barrio o zona.
 - **La revisión de la plataforma no es una certificación oficial.** La plataforma no expide RNT, tarjetas profesionales ni permisos.
-- **Los requisitos legales están marcados como pendientes de validación jurídica** (ver [matriz legal](docs/legal-compliance/legal-requirements-matrix.md)).
+- **Normativa verificada en fuentes oficiales el 11 de diciembre de 2026** (Ley 300 de 1996, Ley 2068 de 2020, Decreto 1836 de 2021, Ley 1480 de 2011 y Ley 1581 de 2012). Lo que no se pudo verificar (requisitos náuticos de DIMAR, sanitarios) queda marcado como pendiente de validación jurídica. Ver la [matriz legal](docs/legal-compliance/legal-requirements-matrix.md).
+- **Bilingüe:** el usuario elige español o inglés en la cabecera.
 
 ## Demo
 
@@ -131,13 +132,13 @@ docs/           plan, arquitectura, permisos, matriz legal, flujos, pruebas, gui
 
 ## Limitaciones conocidas
 
-- **La validación jurídica está pendiente.** Ninguna regla está marcada como “obligación legal verificada”. La interpretación final debe hacerla un abogado colombiano con experiencia en derecho turístico.
+- **La interpretación jurídica final está pendiente.** Hay seis reglas verificadas en fuente oficial y nueve pendientes; la pregunta de si CityCartagena es una "plataforma digital de servicios turísticos" (Ley 2068, art. 3 num. 8) debe resolverla un abogado.
 - **La validación con usuarios reales aún no está hecha.** Hay una plantilla en el plan de pruebas; no se reportan resultados que no existen.
 - Las evidencias se guardan en la base de datos (`bytea`, máximo 5 MB). Con más volumen convendría Supabase Storage.
 - El rate limiting vive en memoria, así que funciona con una sola instancia del servidor.
 - Notificaciones solo dentro de la aplicación (sin correo ni WhatsApp automáticos).
 - Las fotos de las experiencias son portadas generadas por categoría: no se usan imágenes de terceros.
-- Interfaz en español; los textos están centralizados en las vistas y en `ui.js` para una futura traducción.
+- La interfaz está en **español e inglés** (selector ES | EN). El contenido escrito por los prestadores (fichas, reseñas) y las citas normativas se muestran en su idioma original.
 
 ## Licencia
 

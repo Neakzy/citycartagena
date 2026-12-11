@@ -1,5 +1,6 @@
 // Vistas de equipo: revisión documental, asesoría, editorial, moderación y administración.
 import { api } from '../api.js';
+import { t } from '../i18n.js';
 import { html, raw, render, $, $$, toast, formData, submitting, badge, statusBadge, dateTime, date,
   ITEM_STATUS, PROVIDER_STATUS, CLASSIFICATION, LEVEL } from '../ui.js';
 import { requireLogin, hasRole, getCatalog, go } from '../state.js';
@@ -275,12 +276,12 @@ async function adminPublications(t) {
     <table class="table"><tbody>${exps.map((e) => html`<tr><td>${e.title}<br><span class="small muted">${e.business_name}</span></td><td>${e.status}${e.suspended_reason ? html`<p class="small">${e.suspended_reason}</p>` : ''}</td>
       <td>${e.status === 'published' ? html`<button class="btn btn-sm btn-ghost" data-exp="${e.id}">Suspender</button>` : ''}</td></tr>`)}</tbody></table>`);
   $$('[data-prov]', t).forEach((b) => b.addEventListener('click', async () => {
-    const reason = prompt('Motivo (mínimo 10 caracteres):');
+    const reason = prompt(t('Motivo (mínimo 10 caracteres):'));
     if (!reason) return;
     try { await api.post(`/api/admin/providers/${b.dataset.prov}/suspension`, { suspend: b.dataset.suspend === '1', reason }); toast('Actualizado.'); adminPublications(t); } catch (e) { toast(e.message, 'error'); }
   }));
   $$('[data-exp]', t).forEach((b) => b.addEventListener('click', async () => {
-    const reason = prompt('Motivo de la suspensión (mínimo 10 caracteres):');
+    const reason = prompt(t('Motivo de la suspensión (mínimo 10 caracteres):'));
     if (!reason) return;
     try { await api.post(`/api/admin/experiences/${b.dataset.exp}/suspend`, { reason }); toast('Experiencia suspendida.'); adminPublications(t); } catch (e) { toast(e.message, 'error'); }
   }));

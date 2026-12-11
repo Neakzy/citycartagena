@@ -5,7 +5,7 @@ import { audit, notify } from '../lib/audit.js';
 
 const RULE_COLUMNS = `rv.name, rv.description, rv.why_text, rv.activity_code, rv.level, rv.condition_json, rv.blocks_publication,
   rv.legal_basis, rv.article, rv.authority, rv.official_url, rv.classification, rv.evidence_type, rv.expected_evidence,
-  rv.verification_method, rv.verifier_role, rv.evidence_validity_days, rv.effective_from, rv.change_reason, rv.version`;
+  rv.verification_method, rv.verifier_role, rv.evidence_validity_days, rv.expiry_policy, rv.verified_on, rv.effective_from, rv.change_reason, rv.version`;
 
 /** Reglas activas con su versión vigente. */
 export async function currentRules(db) {
@@ -24,13 +24,13 @@ export async function insertRule(db, rule, actorId = null) {
 async function insertRuleVersion(db, ruleId, version, r, actorId, reason) {
   await db.run(`INSERT INTO requirement_rule_versions (rule_id, version, name, description, why_text, activity_code, level, condition_json,
       blocks_publication, legal_basis, article, authority, official_url, classification, evidence_type, expected_evidence,
-      verification_method, verifier_role, evidence_validity_days, effective_from, change_reason, created_by)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      verification_method, verifier_role, evidence_validity_days, expiry_policy, verified_on, effective_from, change_reason, created_by)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
   ruleId, version, r.name, r.description, r.why_text, r.activity_code, r.level,
   r.condition ? JSON.stringify(r.condition) : null, r.blocks_publication ? 1 : 0,
   r.legal_basis ?? null, r.article ?? null, r.authority ?? null, r.official_url ?? null, r.classification,
   r.evidence_type, r.expected_evidence, r.verification_method, r.verifier_role || 'document_reviewer',
-  r.evidence_validity_days ?? null, r.effective_from || now().slice(0, 10), reason, actorId);
+  r.evidence_validity_days ?? null, r.expiry_policy || 'days', r.verified_on ?? null, r.effective_from || now().slice(0, 10), reason, actorId);
 }
 
 /**
@@ -48,6 +48,19 @@ export function ruleApplies(rule, activities, answers) {
     if (answer === 'unsure') return { applies: true, reason: 'Respondiste "no estoy seguro/a": requiere revisión con un asesor.', needsAdvice: true };
   }
   return { applies: true, reason: null };
+}
+
+/**
+ * Fecha de vencimiento por defecto de una evidencia aprobada.
+ * 'rnt_annual': el RNT se renueva entre el 1 de enero y el 31 de marzo de cada año
+ * (Decreto 1074 de 2015, art. 2.2.4.1.3.1, modificado por el Decreto 1836 de 2021).
+ */
+export function defaultExpiry(rule, at = new Date()) {
+  if (rule.expiry_policy === 'rnt_annual') {
+    return new Date(`${at.getUTCFullYear() + 1}-03-31T23:59:59-05:00`).toISOString();
+  }
+  if (rule.evidence_validity_days) return new Date(at.getTime() + rule.evidence_validity_days * 86400_000).toISOString();
+  return null;
 }
 
 /** Estado efectivo de un ítem considerando vencimiento. */

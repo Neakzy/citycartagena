@@ -6,7 +6,7 @@ import { requireRole, requireUser, hasRole } from '../lib/auth.js';
 import { audit, notify } from '../lib/audit.js';
 import { sha256, signValue, safeEqual } from '../lib/security.js';
 import { now } from '../db.js';
-import { currentRules, recomputeProvider } from './requirements.js';
+import { currentRules, recomputeProvider, defaultExpiry } from './requirements.js';
 import { getOwnProvider } from './providers.js';
 
 const SIGNED_URL_TTL_MS = 5 * 60_000;
@@ -171,8 +171,8 @@ export function register(router) {
       if (body.expires_at) {
         if (new Date(body.expires_at) <= new Date()) throw badRequest('La fecha de vencimiento debe ser futura.');
         expires = new Date(`${body.expires_at}T23:59:59Z`).toISOString();
-      } else if (rule.evidence_validity_days) {
-        expires = new Date(Date.now() + rule.evidence_validity_days * 86400_000).toISOString();
+      } else {
+        expires = defaultExpiry(rule);
       }
     }
     await ctx.db.tx(async (t) => {

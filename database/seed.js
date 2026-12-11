@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { dropAll } from '../server/db.js';
 import { hashPassword, randomToken, sha256 } from '../server/lib/security.js';
 import { ACTIVITIES, CATEGORIES } from '../server/modules/catalog.js';
-import { insertRule, syncComplianceItems, recomputeProvider, currentRules } from '../server/modules/requirements.js';
+import { insertRule, syncComplianceItems, recomputeProvider, currentRules, defaultExpiry } from '../server/modules/requirements.js';
 import { INITIAL_RULES } from './seeds/rules.js';
 
 export const DEMO_PASSWORD = process.env.DEMO_PASSWORD || 'demo-cartagena';
@@ -55,7 +55,7 @@ async function setItems(db, providerId, reviewerId, userId, map) {
     }
     evId = Number((await db.run(`INSERT INTO evidence_files (compliance_item_id, provider_id, kind, declaration_text, version, uploaded_by) VALUES (?,?,'declaration',?,1,?) RETURNING id`, item.id, providerId, 'EVIDENCIA SIMULADA (datos de demostración).', userId)).id);
     if (state === 'approved') {
-      const exp = rule.evidence_validity_days ? new Date(Date.now() + rule.evidence_validity_days * DAY).toISOString() : null;
+      const exp = defaultExpiry(rule);
       (await db.run('INSERT INTO evidence_reviews (evidence_id, compliance_item_id, rule_version, reviewer_id, decision, reason) VALUES (?,?,?,?,?,?)', evId, item.id, rule.version, reviewerId, 'approved', SIMULATED));
       (await db.run("UPDATE provider_compliance_items SET status='approved', expires_at=?, last_reason=? WHERE id=?", exp, SIMULATED, item.id));
     } else if (state === 'corrections_required') {

@@ -1,5 +1,6 @@
 // Enrutador por hash y cabecera. Vistas en /js/views.
 import { api } from './api.js';
+import { startI18n, getLang, setLang, t } from './i18n.js';
 import { html, render, $, toast, errorBox, loading } from './ui.js';
 import { state, refreshMe, hasRole, go } from './state.js';
 import * as pub from './views/public.js';
@@ -57,6 +58,10 @@ export function renderNav() {
       ${staffLinks}
     </div>
     <div class="nav-user">
+      <div class="lang-switch" role="group" aria-label="Idioma / Language">
+        <button type="button" data-lang="es" aria-pressed="${String(getLang() === 'es')}" lang="es">ES</button>
+        <button type="button" data-lang="en" aria-pressed="${String(getLang() === 'en')}" lang="en">EN</button>
+      </div>
       ${me.user ? html`
         ${hasRole('provider') ? html`
           <div class="mode-switch" role="group" aria-label="Modo de uso">
@@ -69,6 +74,7 @@ export function renderNav() {
         <a href="#/entrar">Entrar</a>
         <a class="btn btn-sm" href="#/registro">Crear cuenta</a>`}
     </div>`);
+  nav.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang)));
   nav.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', async () => {
     try {
       await api.post('/api/auth/mode', { mode: b.dataset.mode });
@@ -79,7 +85,7 @@ export function renderNav() {
   $('#logout', nav)?.addEventListener('click', async () => {
     await api.post('/api/auth/logout').catch(() => {});
     await refreshMe();
-    toast('Sesión cerrada.');
+    toast(t('Sesión cerrada.'));
     go('#/');
   });
 }
@@ -108,6 +114,7 @@ window.addEventListener('auth:expired', async () => { await refreshMe(); renderN
 window.addEventListener('app:refresh-nav', async () => { await refreshMe(); renderNav(); });
 
 document.addEventListener('DOMContentLoaded', async () => {
+  startI18n();
   $('#nav-toggle').addEventListener('click', (ev) => {
     const nav = $('#site-nav');
     const open = nav.classList.toggle('open');

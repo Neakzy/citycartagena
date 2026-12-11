@@ -67,9 +67,17 @@ Monolito modular en Node.js con frontend HTML/CSS/JS sin framework. Ver [overvie
 3. Revisión jurídica de la matriz legal; actualizar reglas a `legal_verified` con URL oficial.
 4. Migrar las evidencias a Supabase Storage (bucket privado) si crece el volumen.
 5. Notificaciones por correo o WhatsApp con plantillas aprobadas por el prestador.
-6. Versión en inglés.
+6. Traducción de contenidos de prestadores (hoy se muestran en su idioma original).
 
-## 7. Supuestos
+## 7. Alineación con los planes (verificada en los documentos)
+
+| Documento | Programa o eje | Meta o diagnóstico | Cómo contribuye CityCartagena (sin afirmar que cumple la meta) |
+|---|---|---|---|
+| Plan de Desarrollo Distrital 2024–2027 | 6.5.2 Turismo Sostenible e Incluyente con las Comunidades | Fortalecer la cadena de prestadores "fomentando la transición hacia la formalidad"; crear 8 rutas comunitarias; crear un Portal Único de Información Turística sobre la Oferta; implementar una tecnología de destino turístico inteligente | Acompaña la formalización (diagnóstico, ruta, revisión). Es un catálogo verificable de oferta local con experiencias comunitarias. Mide la distribución territorial |
+| Plan de Desarrollo Distrital 2024–2027 | 6.5.1 Seguridad, Vigilancia y Control para un Turismo Responsable | Control y prevención de prestadores; información y orientación al turista | Muestra al turista el responsable del servicio, los requisitos revisados, los precios y las condiciones |
+| Plan Regional de Competitividad 2025–2040 | Eje 5 Turismo | Turismo concentrado en Cartagena, necesidad de "descentralizar los beneficios hacia áreas periféricas", débil integración de las comunidades, adopción tecnológica limitada, falta de bilingüismo | Ranking con impulso territorial explicable; interfaz en español e inglés; métricas de visitas fuera de las zonas tradicionales |
+
+## 8. Supuestos
 
 - La fecha de cierre debe confirmarse en el portal oficial.
 - No hay modelo de ingresos acordado. Hipótesis futuras para el pitch, no implementadas: alianzas institucionales, patrocinios transparentes y formación financiada por terceros.
