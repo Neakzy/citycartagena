@@ -1,5 +1,7 @@
 // Utilidades de interfaz. Toda interpolación en `html` se escapa (prevención de XSS).
 import { getLang } from './i18n.js';
+import { iconSvg, facadePattern, sealSvg } from './art.js';
+import { MEDIA, srcset, CATEGORY_LOOK, hasImage } from './media.js';
 const LOCALE = () => (getLang() === 'en' ? 'en-US' : 'es-CO');
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
@@ -140,8 +142,96 @@ export function stars(avg, count) {
   return html`<span class="rating" aria-label="${avg} de 5, ${count} reseñas">★ ${avg} <span class="muted">(${count} ${count === 1 ? 'reseña' : 'reseñas'})</span></span>`;
 }
 
-export const CATEGORY_TONE = { playas_islas: 'sea', gastronomia: 'coral', cultura_historia: 'ochre', naturaleza: 'green', deportes_aventura: 'sea', nautica: 'sea', comunitarias: 'purple', eventos: 'coral', artesania: 'ochre' };
-export const cover = (code, label) => html`<div class="cover cover-${CATEGORY_TONE[code] || 'sea'}" aria-hidden="true"><span>${label}</span></div>`;
+export const icon = (name, size = 24, cls = '') => raw(iconSvg(name, size, cls));
+export const seal = () => raw(sealSvg());
 
-export function loading(target) { render(target, html`<div class="loading" role="status">Cargando…</div>`); }
+/** Foto optimizada con respaldo: si el archivo no existe, se oculta y se ve la ilustración de fondo. */
+export function photo(base, alt = '', cls = '', sizes = '(max-width: 700px) 100vw, 50vw') {
+  if (!hasImage(base)) return raw('');
+  return html`<img class="ph ${cls}" src="${base}-960.webp" srcset="${srcset(base)}" sizes="${sizes}" alt="${alt}" loading="lazy" decoding="async">`;
+}
+
+/** Portada de una oferta: foto de la categoría (si existe) sobre un fondo ilustrado de la misma categoría. */
+/** Portada de una oferta: la foto que subió el vendedor o, si no hay, una ilustración propia (nunca fotos ajenas). */
+export function cover(code, label, { photoUrl = null, alt = '' } = {}) {
+  const look = CATEGORY_LOOK[code] || CATEGORY_LOOK.gastronomia;
+  return html`<div class="cover" data-cat="${code}"><span class="cover-art" aria-hidden="true">${raw(facadePattern(code.length))}${icon(look.icon, 56, 'cover-icon')}</span>${photoUrl ? html`<img class="ph cover-photo" src="${photoUrl}" alt="${alt}" loading="lazy" decoding="async">` : ''}<span class="cover-shade" aria-hidden="true"></span><span class="cover-chip">${label}</span></div>`;
+}
+
+/** Insignia de nivel de confianza con ícono. */
+export const LEVEL_ICON = { registered: 'dot', verified: 'shield', on_the_way: 'flag', formalized: 'seal' };
+export const levelBadge = (level) => html`<span class="lvl lvl-${level}">${icon(LEVEL_ICON[level] || 'dot', 14)}${(TRUST_LEVEL[level] || [level])[0]}</span>`;
+
+/** Estado de carga: esqueletos con brillo (se siente más rápido que un "Cargando…"). */
+export function loading(target) {
+  render(target, html`<div class="skeleton-page" role="status" aria-label="Cargando"><div class="sk sk-hero"></div><div class="sk-row"><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div></div></div>`);
+}
+
+/** Confeti ligero (24 piezas CSS) para momentos de logro. Respeta "reducir movimiento". */
+export function celebrate(origin = document.body) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const colors = ['#ef6a4c', '#f5b83d', '#17b3a6', '#e0457b', '#2b8fb3', '#ffffff'];
+  const box = document.createElement('div');
+  box.className = 'confetti';
+  box.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 28; i += 1) {
+    const p = document.createElement('i');
+    p.style.setProperty('--x', `${Math.round((Math.random() - 0.5) * 520)}px`);
+    p.style.setProperty('--y', `${-Math.round(180 + Math.random() * 280)}px`);
+    p.style.setProperty('--r', `${Math.round(Math.random() * 720 - 360)}deg`);
+    p.style.setProperty('--d', `${(0.9 + Math.random() * 0.9).toFixed(2)}s`);
+    p.style.background = colors[i % colors.length];
+    box.appendChild(p);
+  }
+  origin.appendChild(box);
+  setTimeout(() => box.remove(), 2200);
+}
+
+/** Aparición al hacer scroll y contadores animados, para todo lo que se renderice dentro de `root`. */
+export function startEffects(root) {
+  document.documentElement.classList.add('js-fx');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const io = new IntersectionObserver((entries) => {
+    for (const en of entries) {
+      if (!en.isIntersecting) continue;
+      en.target.classList.add('in');
+      if (en.target.dataset.count !== undefined) countUp(en.target, reduce);
+      io.unobserve(en.target);
+    }
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+  const scan = (node) => {
+    if (node.nodeType !== 1) return;
+    const list = node.matches?.('.reveal,[data-count]') ? [node] : [];
+    list.push(...node.querySelectorAll('.reveal,[data-count]'));
+    list.forEach((el, i) => {
+      if (el.dataset.fx) return;
+      el.dataset.fx = '1';
+      if (reduce) { el.classList.add('in'); if (el.dataset.count !== undefined) el.textContent = el.dataset.count; return; }
+      el.style.setProperty('--i', String(i % 8));
+      io.observe(el);
+    });
+  };
+  scan(root);
+  new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach(scan))).observe(root, { childList: true, subtree: true });
+}
+
+function countUp(el, reduce) {
+  const end = Number(el.dataset.count) || 0;
+  if (reduce || end === 0) { el.textContent = String(end); return; }
+  const t0 = performance.now();
+  const dur = 1100;
+  const tick = (t) => {
+    const k = Math.min(1, (t - t0) / dur);
+    el.textContent = String(Math.round(end * (1 - (1 - k) ** 3)));
+    if (k < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+// Una foto que no existe se oculta y deja ver la ilustración (captura global: los eventos "error" no burbujean)
+document.addEventListener('error', (e) => {
+  const t = e.target;
+  if (t && t.tagName === 'IMG' && t.classList.contains('ph')) t.classList.add('ph-missing');
+}, true);
+
 export function errorBox(target, e) { render(target, html`<div class="card empty"><h2>No pudimos cargar esta página</h2><p>${e.message}</p><a class="btn" href="#/">Volver al inicio</a></div>`); }

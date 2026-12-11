@@ -208,3 +208,19 @@ test('un documento vencido no cuenta para el puntaje', () => {
   assert.equal(r.identityApproved, false);
   assert.equal(r.level, 'registered');
 });
+
+test('la foto de una oferta solo la sube su dueño, solo acepta imágenes y se ve en el catálogo', async () => {
+  const a = await joinAsVendor('3009990001', 'Vendedor A');
+  await a.post('/api/vendor/onboard', { kind: 'food', zone: 'Crespo' });
+  const offer = await a.post('/api/provider/me/quick-offer', { title: 'Arepa de huevo', price_amount: 5000 });
+  const id = offer.data.id;
+  const b = await joinAsVendor('3009990002', 'Vendedor B');
+  await b.post('/api/vendor/onboard', { kind: 'food', zone: 'Manga' });
+  assert.equal((await b.post(`/api/provider/me/experiences/${id}/photo`, PNG, { 'Content-Type': 'image/png' })).status, 404, 'otro vendedor no puede');
+  assert.equal((await a.post(`/api/provider/me/experiences/${id}/photo`, PDF, { 'Content-Type': 'application/pdf' })).status, 415);
+  assert.equal((await a.post(`/api/provider/me/experiences/${id}/photo`, PNG, { 'Content-Type': 'image/png' })).status, 200);
+  const img = await t.client().get(`/api/experiences/${id}/photo`);
+  assert.equal(img.status, 200);
+  const list = await t.client().get('/api/experiences');
+  assert.ok(list.data.items.find((e) => e.id === id).photo_url);
+});

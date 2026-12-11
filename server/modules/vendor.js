@@ -59,6 +59,33 @@ export function register(router) {
     return { ok: true };
   });
 
+  // ── Foto de una oferta (la sube su dueño; se muestra solo si la oferta está publicada) ──
+  router.post('/api/provider/me/experiences/:id/photo', async (ctx) => {
+    const u = requireRole(ctx, 'provider');
+    const p = await getOwnProvider(ctx);
+    if (!p) throw badRequest('Primero cuéntanos qué vendes.');
+    const id = intParam(ctx.params.id);
+    const e = await ctx.db.get('SELECT id FROM experiences WHERE id = ? AND provider_id = ?', id, p.id);
+    if (!e) throw notFound();
+    const buf = await readBody(ctx.req, MAX_PHOTO_BYTES);
+    if (!buf.length) throw badRequest('La foto está vacía.');
+    const mime = detectMime(buf, null);
+    if (!mime.startsWith('image/')) throw new HttpError(415, 'La foto debe ser JPG o PNG.');
+    await ctx.db.run(`INSERT INTO experience_photos (experience_id, mime, data, updated_at) VALUES (?,?,?,?)
+      ON CONFLICT (experience_id) DO UPDATE SET mime = EXCLUDED.mime, data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`, id, mime, buf, now());
+    await audit(ctx.db, u.id, 'experience.photo_updated', 'experience', id);
+    return { ok: true };
+  });
+
+  router.get('/api/experiences/:id/photo', async (ctx) => {
+    const row = await ctx.db.get(`SELECT ph.mime, ph.data FROM experience_photos ph JOIN experiences e ON e.id = ph.experience_id
+      JOIN provider_profiles p ON p.id = e.provider_id WHERE ph.experience_id = ? AND e.status = 'published' AND p.manually_suspended = 0`, intParam(ctx.params.id));
+    if (!row) throw notFound();
+    ctx.res.writeHead(200, { 'Content-Type': row.mime, 'Cache-Control': 'public, max-age=300' });
+    ctx.res.end(Buffer.from(row.data));
+    return ctx.HANDLED;
+  });
+
   router.get('/api/vendors/:id/photo', async (ctx) => {
     const row = await ctx.db.get(`SELECT ph.mime, ph.data FROM vendor_photos ph JOIN provider_profiles p ON p.id = ph.provider_id
       WHERE ph.provider_id = ? AND p.manually_suspended = 0`, intParam(ctx.params.id));

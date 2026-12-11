@@ -1,0 +1,14 @@
+{
+  "name": "CityCartagena",
+  "short_name": "CityCartagena",
+  "description": "Turismo local, formal y transparente en Cartagena de Indias.",
+  "lang": "es",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b2437",
+  "theme_color": "#0b2437",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

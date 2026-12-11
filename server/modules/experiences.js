@@ -77,7 +77,8 @@ export function rankExperience(e, terms, day) {
 export async function searchExperiences(db, f = {}) {
   const rows = (await db.all(`SELECT e.*, c.name AS category_name, p.business_name, p.is_demo AS provider_demo, p.trust_level,
       (SELECT COUNT(*) FROM reviews r WHERE r.experience_id = e.id AND r.status = 'visible') AS review_count,
-      (SELECT ROUND(AVG(rating),1) FROM reviews r WHERE r.experience_id = e.id AND r.status = 'visible') AS review_avg
+      (SELECT ROUND(AVG(rating),1) FROM reviews r WHERE r.experience_id = e.id AND r.status = 'visible') AS review_avg,
+      (SELECT x.updated_at FROM experience_photos x WHERE x.experience_id = e.id) AS photo_v
     FROM experiences e JOIN experience_categories c ON c.code = e.category_code JOIN provider_profiles p ON p.id = e.provider_id
     WHERE e.status = 'published' AND p.manually_suspended = 0`));
   const terms = norm(f.q).split(/\s+/).filter((t) => t.length > 2);
@@ -110,7 +111,8 @@ export function publicCard(e) {
     duration_minutes: e.duration_minutes, community_based: !!e.community_based,
     provider_id: e.provider_id, provider_name: e.business_name, trust_level: e.trust_level, is_demo: !!e.is_demo || !!e.provider_demo,
     rating: { average: e.review_avg ?? null, count: e.review_count ?? 0 },
-    ranking_reasons: e.reasons || [],
+    ranking_reasons: e.reasons || [], published_at: e.published_at,
+    photo_url: e.photo_v ? `/api/experiences/${e.id}/photo?v=${encodeURIComponent(e.photo_v)}` : null,
   };
 }
 
@@ -127,6 +129,7 @@ export async function experienceDetail(db, id) {
     price_unit_label: PRICE_UNITS[e.price_unit], is_demo: !!e.is_demo || !!p.is_demo, published_at: e.published_at, updated_at: e.updated_at,
     price_disclaimer: 'Precio informativo publicado por el prestador. Confírmalo directamente con él: la plataforma no cobra ni procesa pagos.',
     provider: await publicProvider(db, p),
+    photo_url: (await db.get('SELECT updated_at FROM experience_photos WHERE experience_id = ?', e.id)) ? `/api/experiences/${e.id}/photo` : null,
     reviews,
     rating: { average: reviews.length ? Math.round(reviews.reduce((s, r) => s + r.rating, 0) / reviews.length * 10) / 10 : null, count: reviews.length },
   };
@@ -173,9 +176,10 @@ export function register(router) {
   router.get('/api/provider/me/experiences', async (ctx) => {
     const p = await getOwnProvider(ctx);
     if (!p) return { items: [] };
+    const photoSet = new Set((await ctx.db.all('SELECT x.experience_id FROM experience_photos x JOIN experiences e ON e.id = x.experience_id WHERE e.provider_id = ?', p.id)).map((r) => r.experience_id));
     const items = (await ctx.db.all('SELECT * FROM experiences WHERE provider_id = ? ORDER BY updated_at DESC', p.id)).map((e) => {
       const ok = !p.manually_suspended;
-      return { ...e, community_based: !!e.community_based, price_unit_label: PRICE_UNITS[e.price_unit], can_publish: ok, publish_block_reason: ok ? null : 'Perfil suspendido.' };
+      return { ...e, photo_url: photoSet.has(e.id) ? `/api/experiences/${e.id}/photo?v=${Date.now()}` : null, community_based: !!e.community_based, price_unit_label: PRICE_UNITS[e.price_unit], can_publish: ok, publish_block_reason: ok ? null : 'Perfil suspendido.' };
     });
     return { items, publishable_categories: CATEGORIES.map((c) => ({ ...c, ok: !p.manually_suspended })) };
   });

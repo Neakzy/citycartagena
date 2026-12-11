@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { carnetCard, trustBadge, resizeImage } from './vendor.js';
 import { html, raw, render, $, $$, toast, formData, submitting, badge, statusBadge, cop, hours, date, dateTime,
-  PROVIDER_STATUS, ITEM_STATUS, LEVEL, CLASSIFICATION, REQUEST_STATUS_TONE, TRUST_LEVEL } from '../ui.js';
+  PROVIDER_STATUS, ITEM_STATUS, LEVEL, CLASSIFICATION, REQUEST_STATUS_TONE, TRUST_LEVEL, icon } from '../ui.js';
 import { state, requireLogin, hasRole, getCatalog, go, refreshMe } from '../state.js';
 
 const TABS = [
@@ -286,7 +286,8 @@ async function experiences(target) {
     <div id="exp-editor"></div>
     ${items.length ? items.map((e) => html`
       <article class="card row exp-row">
-        <div>
+        <div class="exp-thumb">${e.photo_url ? html`<img src="${e.photo_url}" alt="Foto de ${e.title}" loading="lazy">` : html`<span class="exp-thumb-empty" aria-hidden="true">${icon('camera', 26)}</span>`}</div>
+        <div class="exp-info">
           <h3>${e.title}</h3>
           <p class="small muted">${cop(e.price_amount)} ${e.price_unit_label} · ${hours(e.duration_minutes)} · ${e.zone}</p>
           ${e.suspended_reason ? html`<p class="reason small">${e.suspended_reason}</p>` : ''}
@@ -295,6 +296,7 @@ async function experiences(target) {
           ${badge(...statusLabel[e.status])}
           ${e.status === 'published' ? html`<a class="btn btn-sm btn-ghost" href="#/experiencia/${e.id}">Ver ficha</a><button class="btn btn-sm btn-ghost" data-unpub="${e.id}">Despublicar</button>` : html`<button class="btn btn-sm" data-pub="${e.id}" ${e.can_publish ? '' : raw('disabled')}>Publicar</button>`}
           <button class="btn btn-sm btn-ghost" data-edit="${e.id}">Editar</button>
+          <label class="btn btn-sm btn-ghost">${e.photo_url ? 'Cambiar foto' : 'Agregar foto'}<input type="file" accept="image/*" hidden data-photo="${e.id}"></label>
         </div>
       </article>`) : html`<div class="card empty"><p>Aún no tienes experiencias.</p></div>`}`);
   const editor = $('#exp-editor', target);
@@ -334,6 +336,11 @@ async function experiences(target) {
   $$('[data-edit]', target).forEach((b) => b.addEventListener('click', () => open(items.find((x) => x.id === Number(b.dataset.edit)))));
   $$('[data-pub]', target).forEach((b) => b.addEventListener('click', async () => {
     try { await api.post(`/api/provider/me/experiences/${b.dataset.pub}/publish`); toast('¡Publicada! Ya aparece en el catálogo.'); experiences(target); } catch (e) { toast(e.message, 'error'); }
+  }));
+  $$('[data-photo]', target).forEach((inp) => inp.addEventListener('change', async () => {
+    const f = inp.files[0];
+    if (!f) return;
+    try { await api.upload(`/api/provider/me/experiences/${inp.dataset.photo}/photo`, await resizeImage(f, 1000)); toast('Foto guardada.'); experiences(target); } catch (e) { toast(e.message, 'error'); }
   }));
   $$('[data-unpub]', target).forEach((b) => b.addEventListener('click', async () => {
     try { await api.post(`/api/provider/me/experiences/${b.dataset.unpub}/unpublish`); toast('Experiencia despublicada.'); experiences(target); } catch (e) { toast(e.message, 'error'); }

@@ -23,11 +23,11 @@ export const PRICE_UNITS = { per_person: 'por persona', per_group: 'por grupo', 
 
 // ¿Qué vendes? Cada opción define la actividad y la categoría por defecto del vendedor.
 export const VENDOR_KINDS = [
-  { code: 'food', icon: '🍽️', label: 'Comida y bebidas', activity: 'gastronomia', category: 'gastronomia', example: 'Pescado frito con arroz de coco' },
-  { code: 'crafts', icon: '🛍️', label: 'Artesanías y productos', activity: 'artesania', category: 'artesania', example: 'Manilla tejida' },
-  { code: 'boat', icon: '🚤', label: 'Paseos en bote o canoa', activity: 'nautica', category: 'nautica', example: 'Paseo en canoa por el manglar' },
-  { code: 'guide', icon: '🧭', label: 'Guía o recorridos a pie', activity: 'guianza', category: 'cultura_historia', example: 'Recorrido por el barrio' },
-  { code: 'beach', icon: '🏖️', label: 'Servicios en la playa', activity: 'recreativa', category: 'playas_islas', example: 'Alquiler de silla y sombrilla' },
+  { code: 'food', icon: 'fish', label: 'Comida y bebidas', activity: 'gastronomia', category: 'gastronomia', example: 'Pescado frito con arroz de coco' },
+  { code: 'crafts', icon: 'bag', label: 'Artesanías y productos', activity: 'artesania', category: 'artesania', example: 'Manilla tejida' },
+  { code: 'boat', icon: 'boat', label: 'Paseos en bote o canoa', activity: 'nautica', category: 'nautica', example: 'Paseo en canoa por el manglar' },
+  { code: 'guide', icon: 'walk', label: 'Guía o recorridos a pie', activity: 'guianza', category: 'cultura_historia', example: 'Recorrido por el barrio' },
+  { code: 'beach', icon: 'beach', label: 'Servicios en la playa', activity: 'recreativa', category: 'playas_islas', example: 'Alquiler de silla y sombrilla' },
 ];
 
 export const CATEGORIES = [

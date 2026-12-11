@@ -1,6 +1,6 @@
 // Vendedores: registro rápido por celular, carnet con QR y página pública de verificación.
 import { api } from '../api.js';
-import { html, raw, render, $, $$, toast, formData, submitting, badge, cop, date, stars, TRUST_LEVEL, TRUST_DESC } from '../ui.js';
+import { html, raw, render, $, $$, toast, formData, submitting, badge, cop, date, stars, TRUST_DESC, icon, levelBadge, celebrate, seal } from '../ui.js';
 import { state, getCatalog, hasRole, go, refreshMe } from '../state.js';
 
 const W = { step: 'phone', phone: '', demoCode: '', code: '', need: null, kind: null };
@@ -17,7 +17,7 @@ export async function resizeImage(file, max = 480) {
   } catch { return file; }
 }
 
-export function trustBadge(level) { return badge(...(TRUST_LEVEL[level] || [level, 'muted'])); }
+export function trustBadge(level) { return levelBadge(level); }
 
 const initials = (name) => String(name || '?').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 
@@ -42,7 +42,7 @@ export function carnetCard(c) {
 }
 
 function steps(n) {
-  return html`<p class="eyebrow">Paso ${n} de 4</p>`;
+  return html`<div class="progress-dots" aria-hidden="true">${[1, 2, 3, 4].map((i) => html`<i class="${i <= n ? 'on' : ''}"></i>`)}</div><p class="eyebrow">Paso ${n} de 4</p>`;
 }
 
 // ───────────── Registro rápido ─────────────
@@ -56,7 +56,7 @@ export async function join(main) {
 const STEPS = {
   phone(main) {
     render(main, html`
-      <form id="f-phone" class="card auth-card big-form" novalidate>
+      <form id="f-phone" class="card auth-card big-form step-in" novalidate>
         ${steps(1)}
         <h1>Vende con tu celular</h1>
         <p class="lead">Gratis y en un minuto. Sin correo ni contraseña. Tu oferta aparece de una vez, aunque todavía no tengas documentos.</p>
@@ -73,7 +73,7 @@ const STEPS = {
   },
   code(main) {
     render(main, html`
-      <form id="f-code" class="card auth-card big-form" novalidate>
+      <form id="f-code" class="card auth-card big-form step-in" novalidate>
         ${steps(2)}
         <h1>Escribe tu código</h1>
         ${W.demoCode ? html`<p class="note"><strong>Código de demostración: ${W.demoCode}</strong><br><span class="small">Por ahora no hay envío real de mensajes. En producción llegaría por WhatsApp o SMS.</span></p>` : ''}
@@ -100,11 +100,11 @@ const STEPS = {
   async kind(main) {
     const cat = await getCatalog();
     render(main, html`
-      <form id="f-kind" class="card auth-card big-form" novalidate>
+      <form id="f-kind" class="card auth-card big-form step-in" novalidate>
         ${steps(3)}
         <h1>¿Qué vendes?</h1>
         <fieldset class="field kinds"><legend class="sr-only">Tipo de venta</legend>
-          ${cat.vendor_kinds.map((k) => html`<label class="kind"><input type="radio" name="kind" value="${k.code}" ${W.kind === k.code ? raw('checked') : ''} required><span class="kind-icon" aria-hidden="true">${k.icon}</span><span>${k.label}</span></label>`)}
+          ${cat.vendor_kinds.map((k) => html`<label class="kind"><input type="radio" name="kind" value="${k.code}" ${W.kind === k.code ? raw('checked') : ''} required><span class="kind-icon" aria-hidden="true">${icon(k.icon, 28)}</span><span>${k.label}</span></label>`)}
         </fieldset>
         <div class="field"><label for="zn">¿En qué barrio o zona?</label><select id="zn" name="zone" required><option value="">Elige…</option>${cat.zones.map((z) => html`<option>${z}</option>`)}</select></div>
         <div class="field"><label for="bn">Nombre de tu negocio (opcional)</label><input id="bn" name="business_name" maxlength="80" placeholder="Si lo dejas vacío usamos tu nombre"></div>
@@ -126,7 +126,7 @@ const STEPS = {
     const cat = await getCatalog();
     const kind = cat.vendor_kinds.find((k) => k.code === W.kind);
     render(main, html`
-      <form id="f-offer" class="card auth-card big-form" novalidate>
+      <form id="f-offer" class="card auth-card big-form step-in" novalidate>
         ${steps(4)}
         <h1>Pon tu primer precio</h1>
         <p class="lead">El turista ve tu precio antes de comprar. Eso da confianza y evita cobros abusivos. Puedes agregar más después.</p>
@@ -143,17 +143,18 @@ const STEPS = {
     $('#f-offer').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const ok = await submitting(ev.target, () => api.post('/api/provider/me/quick-offer', formData(ev.target)));
-      if (ok) { toast('¡Listo! Ya apareces en CityCartagena.'); W.step = 'done'; STEPS.done(main); }
+      if (ok) { W.offerId = ok.id; toast('¡Listo! Ya apareces en CityCartagena.'); W.step = 'done'; STEPS.done(main); }
     });
   },
   async done(main) {
     const { carnet, trust } = await api.get('/api/vendor/me/carnet');
     render(main, html`
       <section class="done">
-        <div class="card done-head"><h1>¡Ya estás en CityCartagena!</h1><p>Los turistas ya pueden ver tu oferta y tu precio. Este es tu carnet: se actualiza solo cuando subes de nivel.</p></div>
+        <div class="card done-head step-in"><h1>¡Ya estás en CityCartagena!</h1><p>Los turistas ya pueden ver tu oferta y tu precio. Este es tu carnet: se actualiza solo cuando subes de nivel.</p></div>
         <div class="two-col">
-          <div>${carnetCard(carnet)}
+          <div class="carnet-stage">${carnetCard(carnet)}
             <label class="btn btn-ghost photo-btn">Agregar mi foto (+3 puntos)<input type="file" id="photo" accept="image/*" hidden></label>
+            ${W.offerId ? html`<label class="btn btn-ghost photo-btn">Agregar foto de lo que vendo<input type="file" id="offer-photo" accept="image/*" hidden></label>` : ''}
           </div>
           <div class="card">
             <h2>Sube de nivel</h2>
@@ -163,6 +164,12 @@ const STEPS = {
           </div>
         </div>
       </section>`);
+    celebrate();
+    $('#offer-photo')?.addEventListener('change', async (ev) => {
+      const f = ev.target.files[0];
+      if (!f) return;
+      try { await api.upload(`/api/provider/me/experiences/${W.offerId}/photo`, await resizeImage(f, 1000)); toast('Foto de tu oferta guardada.'); } catch (e) { toast(e.message, 'error'); }
+    });
     $('#photo').addEventListener('change', async (ev) => {
       const f = ev.target.files[0];
       if (!f) return;
@@ -193,6 +200,7 @@ export async function verifyPage(main, token) {
           <p>${trustBadge(v.trust_level)} <span class="small">· ${v.zone}</span></p>
           ${v.is_demo ? html`<p class="small">Perfil de demostración</p>` : ''}
         </div>
+        ${v.trust_level !== 'registered' ? seal() : ''}
       </div>
       <section class="card">
         <p class="verify-desc">${TRUST_DESC[v.trust_level]}</p>
