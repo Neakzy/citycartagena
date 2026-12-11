@@ -1,0 +1,22 @@
+{
+  "name": "citycartagena",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plataforma de formalización, confianza y descubrimiento turístico local — Cartagena de Indias (prototipo Reto 1 'Turismo con sello local'). Sin pagos.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "seed": "node database/seed.js",
+    "test": "node --test --test-concurrency=1 \"tests/**/*.test.js\""
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "openai": "^7.72.0",
+    "pg": "^8.23.1"
+  }
+}

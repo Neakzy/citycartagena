@@ -1,0 +1,144 @@
+# CityCartagena
+
+**Plataforma de formalización, confianza y descubrimiento turístico local para Cartagena de Indias.**
+Prototipo del **Reto 1 “Turismo con sello local: turismo inclusivo y formal”** (Secretaría de Turismo, Alcaldía Mayor de Cartagena de Indias).
+
+> ¿Cómo podríamos ayudar a los prestadores turísticos locales, en su mayoría informales, a formalizarse, ganarse la confianza del turista y vender más a precios justos en Cartagena, incluido el Gran Malecón del Mar?
+
+## Qué hace
+
+| Para prestadores (La Boquilla, Crespo, Marbella…) | Para turistas |
+|---|---|
+| Se registran y caracterizan su actividad | Exploran experiencias por barrio, categoría, precio y duración |
+| Responden un **diagnóstico adaptativo** según la actividad | Ven **precio informativo**, qué incluye y qué no, costos adicionales y condiciones |
+| Reciben una **ruta de formalización** con requisitos aplicables y por qué se piden | Ven el **prestador responsable** y qué requisitos revisó la plataforma (sin documentos) |
+| Suben **evidencias privadas** que revisa una persona | Envían **solicitudes de información/reserva no pagadas** |
+| Publican experiencias **solo si cumplen** los requisitos obligatorios de su actividad | Reseñan **solo** tras una interacción confirmada por ambas partes |
+| Responden solicitudes y reseñas, y ven estadísticas | Usan un **asistente** que recomienda solo fichas reales |
+
+**Decisiones no negociables:**
+- **Sin pagos.** No hay checkout, carrito, comisiones, billeteras ni datos financieros. El acuerdo comercial ocurre fuera de la plataforma.
+- **Sin geolocalización.** Por decisión del equipo no hay mapas, PostGIS ni cálculo de rutas: el descubrimiento es por barrio o zona.
+- **La revisión de la plataforma no es una certificación oficial.** La plataforma no expide RNT, tarjetas profesionales ni permisos.
+- **Los requisitos legales están marcados como pendientes de validación jurídica** (ver [matriz legal](docs/legal-compliance/legal-requirements-matrix.md)).
+
+## Demo
+
+- **Enlace público:** *(pendiente: completar tras el despliegue, ver “Despliegue”)*
+- **Cuentas demo** (contraseña `demo-cartagena`; ninguna es administradora):
+
+| Correo | Rol | Para mostrar |
+|---|---|---|
+| `turista@demo.local` | Turista | Explorar, solicitar, reseñar |
+| `prestador@demo.local` | Prestadora con experiencias publicadas | Recibir y responder solicitudes |
+| `prestador2@demo.local` | Prestador habilitado sin publicar | Publicar su primera experiencia |
+| `revisor@demo.local` | Revisor documental | Aprobar o pedir correcciones |
+| `asesor@demo.local` | Asesora de formalización | Orientar a prestadores |
+| `editor@demo.local` | Editor de contenidos | Lugares y novedades |
+| `moderador@demo.local` | Moderador | Reseñas reportadas |
+
+Todos los prestadores, experiencias y reseñas de la demo son **ficticios** y sus aprobaciones son **simuladas**. El guion está en [docs/demo-script.md](docs/demo-script.md).
+
+## Requisitos
+
+- **Node.js 20 o superior** (probado con Node 25).
+- **Base de datos:** PostgreSQL. En producción, **Supabase**; en local, sin configurar nada, se usa **PGlite** (Postgres embebido en `./data/pglite`).
+
+## Instalación y ejecución local
+
+```bash
+npm install          # dependencias: pg, @electric-sql/pglite, openai
+cp .env.example .env # opcional; sin .env usa PGlite local y modo guiado
+npm run seed         # crea las tablas y carga datos demo
+npm start            # http://localhost:3000
+```
+
+`npm run dev` reinicia el servidor al guardar cambios. Si la base está vacía, `npm start` crea las tablas y carga la demo automáticamente; nunca borra datos existentes.
+
+### Conectar Supabase
+
+1. Crea un proyecto en [supabase.com](https://supabase.com).
+2. Ve a **Connect** (o *Project Settings → Database*) → **Connection string** → **Session pooler** (compatible con IPv4) y copia la URI.
+3. En `.env` escribe `DATABASE_URL=` seguido de esa URI, con tu contraseña de base de datos en lugar de `[YOUR-PASSWORD]`.
+4. `npm start`: la app crea las tablas (migración versionada) y carga la demo si están vacías.
+5. Para reiniciar la demo en Supabase: `npm run seed -- --yes`. Solo borra las tablas de CityCartagena.
+
+Las tablas tienen RLS activo y los permisos de `anon` y `authenticated` revocados: la API REST pública de Supabase no expone ningún dato. El servidor se conecta como propietario por la cadena de conexión, que nunca llega al navegador.
+
+## Variables de entorno
+
+| Variable | Uso | Por defecto |
+|---|---|---|
+| `PORT` | Puerto HTTP | `3000` |
+| `NODE_ENV` | `production` activa cookies `Secure`, HSTS y exige `URL_SIGNING_SECRET` | — |
+| `DATABASE_URL` | PostgreSQL de Supabase (Session pooler). Vacío = PGlite local | — |
+| `DATABASE_CA_CERT_PATH` | Certificado CA de Supabase para verificar TLS (opcional) | — |
+| `PGLITE_DIR` | Carpeta de PGlite cuando no hay `DATABASE_URL` | `./data/pglite` |
+| `URL_SIGNING_SECRET` | Firma de enlaces temporales a evidencias | aleatorio en desarrollo |
+| `SESSION_TTL_HOURS` | Duración de sesión | `12` |
+| `TRUST_PROXY` | `true` detrás de un proxy (usa `X-Forwarded-For` para rate limiting) | `false` |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Crea una cuenta admin (contraseña ≥ 12 caracteres). Sin ellas no hay admin | — |
+| `OPENAI_API_KEY` | Activa el asistente con IA (OpenAI). Sin ella funciona en **modo guiado** | — |
+| `OPENAI_MODEL` | Modelo de OpenAI del asistente | `gpt-4.1-mini` |
+| `DEMO_PASSWORD` | Contraseña de cuentas demo al hacer seed | `demo-cartagena` |
+
+Nunca subas `.env` ni secretos al repositorio (`.gitignore` ya los excluye).
+
+## Pruebas
+
+```bash
+npm test
+```
+
+28 pruebas (`node:test`, sin dependencias) cubren: reglas de elegibilidad de publicación, permisos por rol y por propiedad del recurso, aislamiento de archivos privados y enlaces firmados, bloqueo y suspensión por requisitos pendientes o vencidos, versionado y auditoría de reglas, ausencia de rutas o tablas de pago, estados de solicitudes, verificación de reseñas, asistente sin invenciones ni solicitudes sin confirmación, validaciones, CSRF, sesión expirada, archivos no permitidos o grandes y rate limiting. Ver [docs/testing/test-plan.md](docs/testing/test-plan.md).
+
+## Despliegue
+
+El repositorio incluye `render.yaml` (Render, plan gratuito):
+
+1. Sube el repositorio a GitHub (público, como exige la competencia).
+2. En Render: **New → Blueprint** y elige el repositorio. Render crea el servicio con un `URL_SIGNING_SECRET` aleatorio.
+3. Define `DATABASE_URL` (Supabase, Session pooler). Opcionalmente, `OPENAI_API_KEY` para la IA y `ADMIN_EMAIL`/`ADMIN_PASSWORD` para administrar.
+4. Copia la URL pública en este README y en ByteArena.
+
+Los datos viven en Supabase, así que sobreviven a reinicios y despliegues. Cualquier hosting con Node ≥ 20 sirve (`npm ci --omit=dev && npm start`).
+
+## Estructura
+
+```text
+server/
+  index.js, app.js, config.js, db.js
+  lib/          http, seguridad, auth/CSRF, validación, auditoría
+  modules/      auth, providers, requirements (motor), evidence, experiences,
+                contact-requests (+reseñas, moderación), admin (+editorial, métricas), assistant/
+database/
+  migrations/   001_init.sql (esquema PostgreSQL versionado, RLS)
+  seeds/        rules.js (reglas iniciales del motor)
+  seed.js       datos demo ficticios
+public/         index.html, css/, js/ (SPA sin framework, rutas con hash)
+tests/          pruebas unitarias e integración
+docs/           plan, arquitectura, permisos, matriz legal, flujos, pruebas, guion de demo
+```
+
+## Documentación
+
+- [Plan de implementación](docs/implementation-plan.md)
+- [Arquitectura](docs/architecture/overview.md) · [Modelo de datos](docs/architecture/data-model.md) · [Permisos](docs/architecture/permissions.md) · [ADRs](docs/architecture/adr/)
+- [Matriz de requisitos legales](docs/legal-compliance/legal-requirements-matrix.md)
+- [Flujos de usuario](docs/product/user-flows.md)
+- [Plan de pruebas y plantilla de validación con usuarios](docs/testing/test-plan.md)
+- [Guion de demo](docs/demo-script.md)
+
+## Limitaciones conocidas
+
+- **La validación jurídica está pendiente.** Ninguna regla está marcada como “obligación legal verificada”. La interpretación final debe hacerla un abogado colombiano con experiencia en derecho turístico.
+- **La validación con usuarios reales aún no está hecha.** Hay una plantilla en el plan de pruebas; no se reportan resultados que no existen.
+- Las evidencias se guardan en la base de datos (`bytea`, máximo 5 MB). Con más volumen convendría Supabase Storage.
+- El rate limiting vive en memoria, así que funciona con una sola instancia del servidor.
+- Notificaciones solo dentro de la aplicación (sin correo ni WhatsApp automáticos).
+- Las fotos de las experiencias son portadas generadas por categoría: no se usan imágenes de terceros.
+- Interfaz en español; los textos están centralizados en las vistas y en `ui.js` para una futura traducción.
+
+## Licencia
+
+MIT. Datos demo ficticios.
