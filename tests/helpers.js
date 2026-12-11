@@ -6,6 +6,8 @@ import { createApp } from '../server/app.js';
 import { seedDemo, ensureAdmin, DEMO_PASSWORD } from '../database/seed.js';
 
 process.env.NODE_ENV = 'test';
+// Las pruebas no dependen del .env de cada máquina: contraseña demo fija y sin base remota.
+process.env.DEMO_PASSWORD = 'demo-cartagena';
 
 export async function startApp(overrides = {}) {
   // Postgres embebido en memoria: mismo dialecto que Supabase, sin servicios externos
