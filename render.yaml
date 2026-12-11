@@ -1,5 +1,7 @@
 # Despliegue de CityCartagena en Render (https://render.com) — plan gratuito.
-# Los datos viven en Supabase (DATABASE_URL). Si la base está vacía, el primer arranque carga la demo.
+# Los datos viven en Supabase (DATABASE_URL). Las migraciones se aplican solas al arrancar.
+# Con la base vacía, el primer arranque carga los datos de referencia y, si SEED_DEMO=true, la demo ficticia.
+# Guía completa: docs/deployment.md
 services:
   - type: web
     name: citycartagena
@@ -19,6 +21,19 @@ services:
         generateValue: true
       - key: DATABASE_URL
         sync: false
+      - key: OTP_MODE
+        value: twilio
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM
+        sync: false
+      # Primer lanzamiento con contenido de ejemplo (rotulado como dato de demostración). Pon "false" para una base limpia.
+      - key: SEED_DEMO
+        value: "true"
+      - key: DEMO_PASSWORD
+        generateValue: true
       - key: OPENAI_API_KEY
         sync: false
       - key: OPENAI_MODEL

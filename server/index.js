@@ -3,16 +3,22 @@ import http from 'node:http';
 import { loadConfig } from './config.js';
 import { openDb } from './db.js';
 import { createApp } from './app.js';
-import { seedDemo, ensureAdmin } from '../database/seed.js';
+import { seedDemo, seedReference, ensureAdmin } from '../database/seed.js';
 import { log } from './lib/audit.js';
 
 const config = loadConfig();
 const db = await openDb(config);
 
-// Si la base está vacía (primer arranque), carga la demo. Nunca borra datos existentes.
+// Si la base está vacía (primer arranque) carga los datos de referencia y, solo si SEED_DEMO=true, la demo. Nunca borra datos existentes.
 if ((await db.get('SELECT COUNT(*) AS n FROM requirement_rules')).n === 0) {
-  await seedDemo(db, config);
-  log('info', 'demo_data_seeded', { target: config.databaseUrl ? 'postgres' : 'pglite' });
+  if (config.seedDemo) {
+    if (config.isProd && !process.env.DEMO_PASSWORD) throw new Error('SEED_DEMO=true en producción exige DEMO_PASSWORD (contraseña propia para las cuentas de demostración).');
+    await seedDemo(db, config);
+    log('info', 'demo_data_seeded', { target: config.databaseUrl ? 'postgres' : 'pglite' });
+  } else {
+    await db.tx((t) => seedReference(t));
+    log('info', 'reference_data_seeded', { target: config.databaseUrl ? 'postgres' : 'pglite' });
+  }
 }
 await ensureAdmin(db, config);
 

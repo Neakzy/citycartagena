@@ -91,12 +91,17 @@ async function closedRequestWithReview(db, { experienceId, providerId, touristId
   (await db.run(`INSERT INTO reviews (experience_id, provider_id, tourist_id, contact_request_id, rating, comment, verification, created_at) VALUES (?,?,?,?,?,?,'interaction_confirmed_by_both',?)`, experienceId, providerId, touristId, id, rating, comment, at));
 }
 
-/** Carga la demo sobre una base RECIÉN creada (vacía). */
+/** Datos de referencia (actividades, categorías y reglas versionadas). Es lo único que necesita una base de producción. */
+export async function seedReference(t) {
+  for (const a of ACTIVITIES) (await t.run('INSERT INTO activities (code, name, description) VALUES (?,?,?)', a.code, a.name, a.description));
+  for (const c of CATEGORIES) (await t.run('INSERT INTO experience_categories (code, name, required_activity) VALUES (?,?,?)', c.code, c.name, c.required_activity));
+  for (const r of INITIAL_RULES) await insertRule(t, r);
+}
+
+/** Carga la demo (con datos de referencia) sobre una base RECIÉN creada (vacía). */
 export async function seedDemo(db, config) {
   await db.tx(async (t) => {
-    for (const a of ACTIVITIES) (await t.run('INSERT INTO activities (code, name, description) VALUES (?,?,?)', a.code, a.name, a.description));
-    for (const c of CATEGORIES) (await t.run('INSERT INTO experience_categories (code, name, required_activity) VALUES (?,?,?)', c.code, c.name, c.required_activity));
-    for (const r of INITIAL_RULES) await insertRule(t, r);
+    await seedReference(t);
 
     const ids = {};
     for (const a of DEMO_ACCOUNTS) ids[a.email] = await user(t, a.email, a.name, a.roles, DEMO_PASSWORD);

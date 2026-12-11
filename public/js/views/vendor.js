@@ -76,7 +76,8 @@ const STEPS = {
       <form id="f-code" class="card auth-card big-form step-in" novalidate>
         ${steps(2)}
         <h1>Escribe tu código</h1>
-        ${W.demoCode ? html`<p class="note"><strong>Código de demostración: ${W.demoCode}</strong><br><span class="small">Por ahora no hay envío real de mensajes. En producción llegaría por WhatsApp o SMS.</span></p>` : ''}
+        ${W.demoCode ? '' : html`<p class="lead">Te lo enviamos por mensaje al celular que escribiste. Puede tardar unos segundos.</p>`}
+        ${W.demoCode ? html`<p class="note"><strong>Tu código: ${W.demoCode}</strong></p>` : ''}
         <div class="field"><label for="cd">Código de 6 números</label><input id="cd" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" value="${W.demoCode}" required></div>
         ${W.need?.need_name ? html`<div class="field"><label for="nm">¿Cómo te llamamos?</label><input id="nm" name="display_name" autocomplete="name" minlength="2" maxlength="80" required></div>` : ''}
         ${W.need?.need_consent ? html`<label class="check"><input type="checkbox" name="accept_privacy" required> Acepto el <a href="#/privacidad" target="_blank">tratamiento de mis datos</a>. Mi foto y mi nombre del negocio serán públicos en mi carnet.</label>` : ''}

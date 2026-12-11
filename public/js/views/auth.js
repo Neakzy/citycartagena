@@ -3,16 +3,6 @@ import { api } from '../api.js';
 import { html, render, $, $$, toast, formData, submitting, date } from '../ui.js';
 import { refreshMe, go, state } from '../state.js';
 
-const DEMO = [
-  ['turista@demo.local', 'Turista', 'Explora, solicita y reseña'],
-  ['prestador@demo.local', 'Prestadora (publicada)', 'Recibe y responde solicitudes'],
-  ['prestador2@demo.local', 'Prestador (habilitado, sin publicar)', 'Publica su primera experiencia'],
-  ['revisor@demo.local', 'Revisor documental', 'Aprueba o pide correcciones'],
-  ['asesor@demo.local', 'Asesora de formalización', 'Acompaña a prestadores'],
-  ['editor@demo.local', 'Editor de contenidos', 'Lugares y novedades'],
-  ['moderador@demo.local', 'Moderador', 'Reseñas reportadas'],
-];
-
 async function afterAuth(defaultHash) {
   await refreshMe();
   const back = sessionStorage.getItem('afterLogin');
@@ -44,18 +34,7 @@ export async function login(main) {
         <p class="small">¿No tienes cuenta? <a href="#/registro">Crear cuenta</a></p>
         <p class="small">¿Vendes en la playa o en tu barrio? <a href="#/vender">Entra o regístrate solo con tu celular</a></p>
       </form>
-      <aside class="card">
-        <h2>Cuentas de demostración</h2>
-        <p class="small">Contraseña de todas: <code>demo-cartagena</code>. Ninguna tiene privilegios de administración. Los datos se reinician periódicamente.</p>
-        <ul class="demo-list">${DEMO.map(([email, role, what]) => html`
-          <li><button type="button" class="link-btn" data-email="${email}">${role}</button><span class="small muted"> — ${what}</span></li>`)}</ul>
-      </aside>
     </div>`);
-  $$('[data-email]').forEach((b) => b.addEventListener('click', () => {
-    $('#l-email').value = b.dataset.email;
-    $('#l-pass').value = 'demo-cartagena';
-    $('#l-pass').focus();
-  }));
   $('#login-form').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const ok = await submitting(ev.target, () => api.post('/api/auth/login', formData(ev.target)));
@@ -115,7 +94,7 @@ export async function privacy(main) {
   render(main, html`
     <article class="card article">
       <h1>Tratamiento de datos personales</h1>
-      <p class="note">Borrador de política para el prototipo. Debe ser revisado por un abogado antes de operar con usuarios reales (Ley 1581 de 2012 y normas reglamentarias — pendiente de validación jurídica).</p>
+      <p class="note">Texto informativo basado en la Ley 1581 de 2012 y normas reglamentarias. Pendiente de validación jurídica.</p>
       <h2>Qué datos tratamos y para qué</h2>
       <ul>
         <li><strong>Cuenta:</strong> nombre visible, correo y contraseña cifrada (hash). Finalidad: crear y gestionar tu cuenta.</li>
@@ -140,7 +119,7 @@ export async function terms(main) {
   render(main, html`
     <article class="card article">
       <h1>Términos y alcance de la plataforma</h1>
-      <p class="note">Borrador para el prototipo; pendiente de revisión jurídica.</p>
+      <p class="note">Texto informativo; pendiente de revisión jurídica.</p>
       <h2>Qué es CityCartagena</h2>
       <p>Un espacio de formalización, información, descubrimiento y contacto directo entre turistas y prestadores turísticos locales de Cartagena.</p>
       <h2>Qué no es</h2>

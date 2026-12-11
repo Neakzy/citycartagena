@@ -25,6 +25,9 @@ export function loadConfig(overrides = {}) {
     if (isProd) throw new Error('URL_SIGNING_SECRET es obligatorio en producción');
     signingSecret = crypto.randomBytes(32).toString('hex'); // efímero en desarrollo
   }
+  if (isProd && (env.OTP_MODE || 'twilio') === 'demo' && env.ALLOW_DEMO_OTP !== 'true') {
+    throw new Error('OTP_MODE=demo muestra el código en pantalla y no se permite en producción (usa twilio, o ALLOW_DEMO_OTP=true bajo tu responsabilidad).');
+  }
   return {
     port: Number(env.PORT || 3000),
     isProd,
@@ -34,9 +37,12 @@ export function loadConfig(overrides = {}) {
     databaseCaCert: env.DATABASE_CA_CERT_PATH ? fs.readFileSync(path.resolve(ROOT, env.DATABASE_CA_CERT_PATH), 'utf8') : '',
     pgliteDir: env.PGLITE_DIR === 'memory://' ? 'memory://' : path.resolve(ROOT, env.PGLITE_DIR || './data/pglite'),
     trustProxy: env.TRUST_PROXY === 'true',
-    publicBaseUrl: (env.PUBLIC_BASE_URL || '').replace(/\/$/, ''),
-    // Único modo implementado: 'demo' (el código se muestra en pantalla). Un proveedor de WhatsApp/SMS se conecta aquí.
-    otpMode: env.OTP_MODE || 'demo',
+    publicBaseUrl: (env.PUBLIC_BASE_URL || env.RENDER_EXTERNAL_URL || '').replace(/\/$/, ''),
+    // 'twilio' envía el código por SMS/WhatsApp. 'demo' lo muestra en pantalla: solo para desarrollo y pruebas.
+    otpMode: env.OTP_MODE || (isProd ? 'twilio' : 'demo'),
+    twilio: { sid: env.TWILIO_ACCOUNT_SID || '', token: env.TWILIO_AUTH_TOKEN || '', from: env.TWILIO_FROM || '' },
+    // Carga datos ficticios de demostración en una base vacía. Por defecto: sí en desarrollo, no en producción.
+    seedDemo: env.SEED_DEMO ? env.SEED_DEMO === 'true' : !isProd,
     publicDir: path.join(ROOT, 'public'),
     signingSecret,
     sessionTtlHours: Number(env.SESSION_TTL_HOURS || 12),

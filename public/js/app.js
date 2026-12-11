@@ -123,7 +123,7 @@ function renderFooter() {
       <div class="wrap footer-grid">
         <div>
           <p class="footer-brand"><span class="brand-mark" aria-hidden="true"></span> CityCartagena</p>
-          <p>Prototipo para el Reto 1 “Turismo con sello local”. Conecta prestadores locales y turistas con información clara.</p>
+          <p>Conecta a vendedores y prestadores locales de Cartagena con turistas, con información clara y sin intermediarios.</p>
         </div>
         <div>
           <p>No cobramos, no recaudamos ni procesamos pagos. El acuerdo comercial ocurre directamente entre turista y prestador.</p>

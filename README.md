@@ -1,7 +1,7 @@
 # CityCartagena
 
 **Plataforma de formalización, confianza y descubrimiento turístico local para Cartagena de Indias.**
-Prototipo del **Reto 1 “Turismo con sello local: turismo inclusivo y formal”** (Secretaría de Turismo, Alcaldía Mayor de Cartagena de Indias).
+Prototipo funcional del **Reto 1 “Turismo con sello local: turismo inclusivo y formal”** (Secretaría de Turismo, Alcaldía Mayor de Cartagena de Indias).
 
 > ¿Cómo podríamos ayudar a los prestadores turísticos locales, en su mayoría informales, a formalizarse, ganarse la confianza del turista y vender más a precios justos en Cartagena, incluido el Gran Malecón del Mar?
 
@@ -72,15 +72,18 @@ npm run seed         # crea las tablas y carga datos demo
 npm start            # http://localhost:3000
 ```
 
-`npm run dev` reinicia el servidor al guardar cambios. Si la base está vacía, `npm start` crea las tablas y carga la demo automáticamente; nunca borra datos existentes.
+`npm run dev` reinicia el servidor al guardar cambios. Si la base está vacía, `npm start` crea las tablas y, en desarrollo, carga datos ficticios de demostración; nunca borra datos existentes.
+
+> **Sobre este prototipo.** Los datos de demostración (vendedores, ofertas, reseñas) son ficticios y las aprobaciones de requisitos de la demo son simuladas: no acreditan habilitación real. La interfaz pública no lo repite; se aclara aquí y en `docs/`. Los textos legales (privacidad, términos) están pendientes de validación jurídica.
 
 ### Conectar Supabase
 
 1. Crea un proyecto en [supabase.com](https://supabase.com).
 2. Ve a **Connect** (o *Project Settings → Database*) → **Connection string** → **Session pooler** (compatible con IPv4) y copia la URI.
 3. En `.env` escribe `DATABASE_URL=` seguido de esa URI, con tu contraseña de base de datos en lugar de `[YOUR-PASSWORD]`.
-4. `npm start`: la app crea las tablas (migración versionada) y carga la demo si están vacías.
-5. Para reiniciar la demo en Supabase: `npm run seed -- --yes`. Solo borra las tablas de CityCartagena.
+4. `npm run db:migrate`: aplica las migraciones a Supabase y muestra el estado (idempotente; nunca borra datos). Guía completa de nube en [`docs/deployment.md`](docs/deployment.md).
+5. `npm start`: arranca contra Supabase. Con la base vacía carga solo los datos de referencia (y la demo si `SEED_DEMO=true`).
+6. Para reiniciar la demo en Supabase: `npm run seed -- --yes`. Solo borra las tablas de CityCartagena.
 
 Las tablas tienen RLS activo y los permisos de `anon` y `authenticated` revocados: la API REST pública de Supabase no expone ningún dato. El servidor se conecta como propietario por la cadena de conexión, que nunca llega al navegador.
 
@@ -97,11 +100,13 @@ Las tablas tienen RLS activo y los permisos de `anon` y `authenticated` revocado
 | `SESSION_TTL_HOURS` | Duración de sesión | `12` |
 | `TRUST_PROXY` | `true` detrás de un proxy (usa `X-Forwarded-For` para rate limiting) | `false` |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Crea una cuenta admin (contraseña ≥ 12 caracteres). Sin ellas no hay admin | — |
-| `OTP_MODE` | Acceso por celular. Solo existe `demo`: el código se muestra en pantalla (no hay proveedor de WhatsApp/SMS conectado) | `demo` |
+| `OTP_MODE` | Acceso por celular: `twilio` envía el código por SMS/WhatsApp; `demo` lo muestra en pantalla (solo desarrollo: en producción se rechaza salvo `ALLOW_DEMO_OTP=true`) | `twilio` en producción, `demo` en desarrollo |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Credenciales de Twilio y remitente (`+1…` para SMS o `whatsapp:+1…`) | — |
+| `SEED_DEMO` | Carga datos ficticios en una base vacía | `false` en producción, `true` en desarrollo |
 | `PUBLIC_BASE_URL` | URL pública que se codifica en el QR (si se omite, se usa el host de la petición) | — |
 | `OPENAI_API_KEY` | Activa el asistente con IA (OpenAI). Sin ella funciona en **modo guiado** | — |
 | `OPENAI_MODEL` | Modelo de OpenAI del asistente | `gpt-4.1-mini` |
-| `DEMO_PASSWORD` | Contraseña de cuentas demo al hacer seed | `demo-cartagena` |
+| `DEMO_PASSWORD` | Contraseña de las cuentas demo al hacer seed. **Obligatoria** en producción si `SEED_DEMO=true` | `demo-cartagena` (solo desarrollo) |
 
 Nunca subas `.env` ni secretos al repositorio (`.gitignore` ya los excluye).
 
@@ -118,9 +123,11 @@ npm test
 El repositorio incluye `render.yaml` (Render, plan gratuito):
 
 1. Sube el repositorio a GitHub (público, como exige la competencia).
-2. En Render: **New → Blueprint** y elige el repositorio. Render crea el servicio con un `URL_SIGNING_SECRET` aleatorio.
-3. Define `DATABASE_URL` (Supabase, Session pooler). Opcionalmente, `OPENAI_API_KEY` para la IA y `ADMIN_EMAIL`/`ADMIN_PASSWORD` para administrar.
+2. En Render: **New → Blueprint** y elige el repositorio. Render crea el servicio con `URL_SIGNING_SECRET` y `DEMO_PASSWORD` aleatorios.
+3. Define `DATABASE_URL` (Supabase, Session pooler), las credenciales de Twilio, `ADMIN_EMAIL`/`ADMIN_PASSWORD` y, opcionalmente, `OPENAI_API_KEY`.
 4. Copia la URL pública en este README y en ByteArena.
+
+Paso a paso, verificación y solución de problemas: [`docs/deployment.md`](docs/deployment.md).
 
 Los datos viven en Supabase, así que sobreviven a reinicios y despliegues. Cualquier hosting con Node ≥ 20 sirve (`npm ci --omit=dev && npm start`).
 

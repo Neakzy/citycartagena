@@ -9,6 +9,17 @@ import { audit } from '../lib/audit.js';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Celular colombiano (10 dígitos que empiezan por 3, con o sin 57) o número internacional de 8–15 dígitos. */
+/** Envía el código por SMS o WhatsApp con Twilio (API REST, sin SDK). `from` puede ser un número o `whatsapp:+14155238886`. */
+async function sendOtp({ sid, token, from }, phone, code) {
+  const wa = from.startsWith('whatsapp:');
+  const body = new URLSearchParams({ To: `${wa ? 'whatsapp:' : ''}+${phone}`, From: from, Body: `CityCartagena: tu código es ${code}. Vence en 10 minutos. No lo compartas.` });
+  const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, {
+    method: 'POST', body, signal: AbortSignal.timeout(10_000),
+    headers: { Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+  });
+  if (!res.ok) throw new Error(`twilio ${res.status}`);
+}
+
 export function normalizePhone(input) {
   const d = String(input || '').replace(/\D/g, '');
   if (/^3\d{9}$/.test(d)) return `57${d}`;
@@ -91,11 +102,20 @@ export function register(router) {
     const phone = normalizePhone(raw);
     if (!phone) throw badRequest('Escribe tu celular con 10 dígitos (por ejemplo 3001234567).', { phone: 'Celular inválido.' });
     rate(ctx, `otp-phone:${phone}`, 4, 10 * 60_000);
-    if (ctx.config.otpMode !== 'demo') throw new HttpError(501, 'El envío de códigos por WhatsApp o SMS aún no está configurado.');
+    const mode = ctx.config.otpMode;
+    if (mode !== 'demo' && mode !== 'twilio') throw new HttpError(501, 'El envío de códigos aún no está configurado.');
+    if (mode === 'twilio' && !(ctx.config.twilio.sid && ctx.config.twilio.token && ctx.config.twilio.from)) throw new HttpError(503, 'El envío de códigos no está disponible en este momento. Intenta más tarde.');
     const code = String(crypto.randomInt(100000, 1000000));
     await ctx.db.run("UPDATE otp_codes SET consumed_at = ? WHERE phone = ? AND consumed_at IS NULL", new Date().toISOString(), phone);
     await ctx.db.run('INSERT INTO otp_codes (phone, code_hash, expires_at) VALUES (?,?,?)', phone, otpHash(phone, code), new Date(Date.now() + 10 * 60_000).toISOString());
-    // Modo demo: no hay proveedor de mensajería; el código se devuelve para poder probar. Nunca en un modo real.
+    if (mode === 'twilio') {
+      try { await sendOtp(ctx.config.twilio, phone, code); } catch (e) {
+        await ctx.db.run('UPDATE otp_codes SET consumed_at = ? WHERE phone = ? AND consumed_at IS NULL', new Date().toISOString(), phone);
+        throw new HttpError(502, 'No pudimos enviar el código. Revisa tu número e intenta de nuevo.');
+      }
+      return { ok: true, expires_in_minutes: 10 };
+    }
+    // Modo de pruebas (solo desarrollo): el código se devuelve para poder probar sin proveedor de mensajería.
     return { ok: true, demo_code: code, expires_in_minutes: 10 };
   });
 

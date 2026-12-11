@@ -1,5 +1,10 @@
 // Diccionario español → inglés (generado; editar con cuidado). Las claves son textos exactos de la interfaz.
 export const EN = {
+ "Tu código:": "Your code:",
+ "Conecta a vendedores y prestadores locales de Cartagena con turistas, con información clara y sin intermediarios.": "It connects local vendors and providers in Cartagena with tourists, with clear information and no middlemen.",
+ "Texto informativo; pendiente de revisión jurídica.": "Informational text; pending legal review.",
+ "Texto informativo basado en la Ley 1581 de 2012 y normas reglamentarias. Pendiente de validación jurídica.": "Informational text based on Law 1581 of 2012 and its regulations. Pending legal validation.",
+ "Te lo enviamos por mensaje al celular que escribiste. Puede tardar unos segundos.": "We sent it by message to the phone number you entered. It may take a few seconds.",
  "Bienvenido a Cartagena de Indias": "Welcome to Cartagena de Indias",
  "¿Cómo quieres usar ": "How do you want to use ",
  "CityCartagena": "CityCartagena",
