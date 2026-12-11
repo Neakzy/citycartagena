@@ -239,3 +239,49 @@ details summary { cursor: pointer; font-weight: 600; margin: 6px 0; }
 .lang-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; overflow: hidden; margin: 6px 8px 6px 0; }
 .lang-switch button { border: 0; background: transparent; padding: 5px 10px; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; color: var(--ink-2); }
 .lang-switch button[aria-pressed="true"] { background: var(--coral); color: #fff; }
+
+/* ── Vendedores: registro rápido, carnet y verificación ── */
+.btn-big { min-height: 54px; font-size: 1.1rem; width: 100%; }
+.big-form input, .big-form select { min-height: 52px; font-size: 1.1rem; }
+.kinds { display: grid; gap: 10px; }
+.kind { display: flex; align-items: center; gap: 12px; border: 2px solid var(--line); border-radius: 14px; padding: 14px; cursor: pointer; background: #fff; font-weight: 600; margin: 0; }
+.kind:has(input:checked) { border-color: var(--sea); background: var(--sea-soft); }
+.kind input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.kind:focus-within { outline: 3px solid var(--ochre); }
+.kind-icon { font-size: 1.8rem; }
+.next-list { padding-left: 0; list-style: none; } .next-list li { margin: 8px 0; } .next-list a { text-decoration: none; }
+.next-list strong { background: var(--green-soft); color: var(--green); border-radius: 99px; padding: 2px 8px; margin-right: 6px; }
+.done-head { background: linear-gradient(135deg, var(--sea), var(--sea-2)); color: #fff; } .done-head h1 { color: #fff; }
+.photo-btn { margin-top: 10px; width: 100%; cursor: pointer; }
+.head-level { display: flex; align-items: center; gap: 8px; }
+progress { width: 100%; height: 10px; border-radius: 99px; overflow: hidden; border: 0; background: var(--sea-soft); accent-color: var(--green); }
+progress::-webkit-progress-bar { background: var(--sea-soft); } progress::-webkit-progress-value { background: var(--green); } progress::-moz-progress-bar { background: var(--green); }
+.score-list { list-style: none; padding: 0; margin: 10px 0 0; } .score-list li { padding: 4px 0; } .score-list li.done { color: var(--green); }
+
+.carnet { border-radius: 18px; padding: 16px; color: var(--ink); background: #fff; border: 3px solid var(--line); box-shadow: var(--shadow); max-width: 380px; margin: 0 auto 14px; }
+.carnet-registered { border-color: #b8c2c6; } .carnet-verified { border-color: var(--sea-2); } .carnet-on_the_way { border-color: var(--ochre); } .carnet-formalized { border-color: var(--green); }
+.carnet-head { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.carnet-head .brand-mark { width: 26px; height: 26px; border-radius: 8px; }
+.carnet-body { display: flex; gap: 12px; align-items: center; }
+.carnet-photo, .verify-photo { flex: 0 0 84px; width: 84px; height: 84px; border-radius: 14px; overflow: hidden; background: var(--sea-soft); display: flex; align-items: center; justify-content: center; }
+.carnet-photo img, .verify-photo img { width: 100%; height: 100%; object-fit: cover; }
+.initials { font-weight: 800; font-size: 1.8rem; color: var(--sea); }
+.carnet-info h3 { margin: 0 0 2px; } .carnet-info p { margin: 2px 0; }
+.carnet-qr { text-align: center; margin-top: 12px; } .carnet-qr img { width: 150px; height: 150px; background: #fff; }
+.carnet-foot { margin: 8px 0 0; color: var(--ink-2); text-align: center; }
+
+.verify-page { max-width: 640px; margin: 0 auto; }
+.verify-banner { display: flex; gap: 14px; align-items: center; padding: 18px; border-radius: 18px; color: #fff; margin-bottom: 14px; }
+.verify-banner h1 { color: #fff; margin: 0 0 4px; font-size: 1.6rem; } .verify-banner .eyebrow { color: rgba(255,255,255,.85); }
+.verify-banner .verify-photo { flex-basis: 96px; width: 96px; height: 96px; }
+.level-registered { background: #5d6b71; } .level-verified { background: var(--sea-2); } .level-on_the_way { background: #9a6a14; } .level-formalized { background: var(--green); } .level-invalid { background: var(--red); }
+.verify-desc { font-size: 1.05rem; font-weight: 600; }
+.price-cell { text-align: right; white-space: nowrap; }
+.review-photo { width: 120px; height: 120px; object-fit: cover; border-radius: 12px; }
+
+@media print {
+  .demo-banner, .site-header, .site-footer, .tabs, .panel-head, .no-print, .skip { display: none !important; }
+  body { background: #fff; }
+  .two-col { display: block; }
+  .carnet { box-shadow: none; max-width: 90mm; page-break-inside: avoid; }
+}

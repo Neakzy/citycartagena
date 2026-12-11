@@ -41,8 +41,9 @@ export async function metrics(db) {
       by_status: Object.fromEntries(byStatus.map((r) => [r.status, r.n])),
       diagnoses_completed: await n('SELECT COUNT(*) AS n FROM provider_profiles WHERE diagnosis_json IS NOT NULL'),
       roadmaps_started: await n('SELECT COUNT(DISTINCT provider_id) AS n FROM evidence_files'),
-      eligible_for_publication: await n("SELECT COUNT(*) AS n FROM provider_profiles WHERE status IN ('eligible','published')"),
-      in_process_not_eligible: await n("SELECT COUNT(*) AS n FROM provider_profiles WHERE status IN ('diagnosis_completed','in_progress','under_review','corrections_required')"),
+      by_level: Object.fromEntries((await all('SELECT trust_level, COUNT(*) AS n FROM provider_profiles GROUP BY trust_level')).map((r) => [r.trust_level, r.n])),
+      avg_score: Math.round((await db.get('SELECT COALESCE(AVG(score), 0) AS a FROM provider_profiles')).a),
+      with_published_offer: await n("SELECT COUNT(DISTINCT provider_id) AS n FROM experiences WHERE status = 'published'"),
       avg_review_resolution_hours: resolution == null ? null : Math.round(resolution * 10) / 10,
     },
     experiences: {
@@ -57,6 +58,7 @@ export async function metrics(db) {
       contact_requests_responded: responded,
       response_rate_pct: totalReq ? Math.round((responded / totalReq) * 100) : null,
       contact_clicks: await n("SELECT COUNT(*) AS n FROM analytics_events WHERE event = 'contact_click'"),
+      carnet_scans: await n("SELECT COUNT(*) AS n FROM analytics_events WHERE event = 'carnet_scan'"),
       views_by_zone: views,
       views_outside_traditional_zones_pct: totalViews ? Math.round((nonTraditionalViews / totalViews) * 100) : null,
       requests_by_zone: await all("SELECT zone, COUNT(*) AS n FROM analytics_events WHERE event = 'contact_request' GROUP BY zone ORDER BY n DESC"),
@@ -109,7 +111,7 @@ export function register(router) {
   // ── Métricas ──
   router.get('/api/metrics/public', async (ctx) => {
     const m = await metrics(ctx.db);
-    return { note: m.note, providers: { registered: m.providers.registered, registered_demo: m.providers.registered_demo, diagnoses_completed: m.providers.diagnoses_completed, eligible_for_publication: m.providers.eligible_for_publication, in_process_not_eligible: m.providers.in_process_not_eligible }, experiences: m.experiences, demand: { contact_requests: m.demand.contact_requests, response_rate_pct: m.demand.response_rate_pct, views_outside_traditional_zones_pct: m.demand.views_outside_traditional_zones_pct, note_requests: m.demand.note_requests }, trust: m.trust };
+    return { note: m.note, providers: { registered: m.providers.registered, registered_demo: m.providers.registered_demo, diagnoses_completed: m.providers.diagnoses_completed, by_level: m.providers.by_level, with_published_offer: m.providers.with_published_offer }, experiences: m.experiences, demand: { carnet_scans: m.demand.carnet_scans, contact_requests: m.demand.contact_requests, response_rate_pct: m.demand.response_rate_pct, views_outside_traditional_zones_pct: m.demand.views_outside_traditional_zones_pct, note_requests: m.demand.note_requests }, trust: m.trust };
   });
   router.get('/api/metrics', async (ctx) => { requireRole(ctx, 'admin', 'formalization_advisor'); return await metrics(ctx.db); });
 

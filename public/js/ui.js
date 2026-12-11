@@ -90,14 +90,27 @@ export async function submitting(form, fn) {
 
 // ── Etiquetas con significado preciso ──
 export const PROVIDER_STATUS = {
-  draft: ['Borrador', 'muted'],
+  draft: ['Sin diagnóstico', 'muted'],
   diagnosis_completed: ['Diagnóstico completado', 'info'],
-  in_progress: ['En proceso de formalización', 'info'],
+  in_progress: ['Avanzando', 'info'],
   under_review: ['Evidencias en revisión', 'warn'],
   corrections_required: ['Requiere correcciones', 'danger'],
-  eligible: ['Habilitado internamente para publicar', 'ok'],
-  published: ['Con experiencias publicadas', 'ok'],
-  suspended: ['Publicación suspendida', 'danger'],
+  eligible: ['Cumple lo obligatorio', 'ok'],
+  published: ['Cumple lo obligatorio', 'ok'],
+  suspended: ['Suspendido', 'danger'],
+};
+// Niveles de confianza del vendedor (lo que la plataforma revisó; no es una certificación del Estado)
+export const TRUST_LEVEL = {
+  registered: ['Registrado', 'muted'],
+  verified: ['Verificado', 'info'],
+  on_the_way: ['En camino', 'warn'],
+  formalized: ['Formalizado', 'ok'],
+};
+export const TRUST_DESC = {
+  registered: 'Vendedor registrado, aún sin verificar su identidad: confirma precios y condiciones directamente con él.',
+  verified: 'La plataforma revisó su identidad.',
+  on_the_way: 'Identidad verificada y avanzando en sus registros.',
+  formalized: 'Tiene los registros que aplican a su actividad, revisados por la plataforma.',
 };
 export const ITEM_STATUS = {
   pending: ['Pendiente', 'muted'],
@@ -110,7 +123,7 @@ export const ITEM_STATUS = {
   not_applicable: ['No aplica', 'muted'],
   informative: ['Informativo', 'muted'],
 };
-export const LEVEL = { mandatory: 'Obligatorio para publicar', conditional: 'Condicional', recommended: 'Recomendado', informative: 'Informativo' };
+export const LEVEL = { mandatory: 'Obligatorio para ser Formalizado', conditional: 'Condicional', recommended: 'Recomendado', informative: 'Informativo' };
 export const CLASSIFICATION = {
   legal_verified: ['Obligación legal verificada en fuente oficial', 'ok'],
   internal_policy: ['Política interna de la plataforma', 'info'],

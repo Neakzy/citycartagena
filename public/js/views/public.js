@@ -1,6 +1,7 @@
 // Vistas públicas: inicio, catálogo, detalle, perfil público, barrios/lugares, indicadores.
 import { api } from '../api.js';
-import { html, raw, render, $, $$, cop, hours, date, toast, formData, submitting, badge, stars, cover, CLASSIFICATION } from '../ui.js';
+import { html, raw, render, $, $$, cop, hours, date, toast, formData, submitting, badge, stars, cover, CLASSIFICATION, TRUST_DESC } from '../ui.js';
+import { trustBadge } from './vendor.js';
 import { state, getCatalog, hasRole, go } from '../state.js';
 import { getLang } from '../i18n.js';
 
@@ -17,6 +18,7 @@ export function experienceCard(e) {
           <p class="price"><strong>${cop(e.price_amount)}</strong> <span>${e.price_unit_label}</span> <span class="muted small">· precio informativo</span></p>
           <p class="meta">${stars(e.rating.average, e.rating.count)}</p>
           <p class="chips">
+            ${trustBadge(e.trust_level)}
             ${e.community_based ? badge('Comunitaria', 'purple') : ''}
             ${e.is_demo ? badge('Dato demo', 'muted') : ''}
           </p>
@@ -42,16 +44,16 @@ export async function home(main) {
         <p class="small"><a href="#/asistente">¿No sabes qué buscar? Pregúntale al asistente →</a></p>
       </div>
       <aside class="hero-panel card">
-        <h2>¿Ofreces una experiencia turística?</h2>
-        <p>Te acompañamos paso a paso en tu formalización: diagnóstico según tu actividad, ruta clara y revisión de documentos. Cuando cumples los requisitos aplicables, publicas tu oferta aquí.</p>
-        <a class="btn btn-coral" href="${state.me.user ? '#/prestador' : '#/registro?prestador=1'}">Empezar como prestador</a>
-        <p class="small muted">Registrarte es gratis. No cobramos comisiones.</p>
+        <h2>¿Vendes en la playa, la calle o tu barrio?</h2>
+        <p>Regístrate con tu celular y aparece hoy, aunque todavía no tengas documentos. Recibes un carnet con QR para que el turista confíe, y subes de nivel cuando tú quieras.</p>
+        <a class="btn btn-coral" href="#/vender">Vender gratis con mi celular</a>
+        <p class="small muted">Es gratis. No cobramos comisiones.</p>
       </aside>
     </section>
 
     <section class="trust-strip" aria-label="Cómo funciona la confianza">
       <div><strong>1. Precio y condiciones visibles</strong><p>Precio informativo, qué incluye, qué no y costos adicionales conocidos.</p></div>
-      <div><strong>2. Requisitos revisados por personas</strong><p>Un revisor humano evalúa evidencias según la actividad. No es una certificación oficial.</p></div>
+      <div><strong>2. Niveles de confianza claros</strong><p>Registrado, Verificado, En camino o Formalizado: el nivel dice qué revisó una persona. No es una certificación oficial.</p></div>
       <div><strong>3. Contacto directo, sin pagos aquí</strong><p>Solicitas información o reserva; acuerdas y pagas directamente con el prestador.</p></div>
       <div><strong>4. Reseñas de interacciones reales</strong><p>Solo reseña quien tuvo una solicitud aceptada y confirmada por ambas partes.</p></div>
     </section>
@@ -101,6 +103,7 @@ export async function explore(main) {
         <option value="rating" ${sel('sort', 'rating')}>Mejor valoradas</option>
         <option value="price_asc" ${sel('sort', 'price_asc')}>Precio: menor a mayor</option></select></div>
       <label class="check"><input type="checkbox" name="community" value="1" ${p.get('community') === '1' ? raw('checked') : ''}> Solo comunitarias</label>
+      <label class="check"><input type="checkbox" name="verified" value="1" ${p.get('verified') === '1' ? raw('checked') : ''}> Solo vendedores verificados</label>
       <div class="actions"><button class="btn" type="submit">Aplicar filtros</button><a class="btn btn-ghost" href="#/explorar">Limpiar</a></div>
     </form>
     <p class="small muted" id="ranking-note">${res.ranking_explanation}</p>
@@ -116,14 +119,16 @@ export async function explore(main) {
   });
 }
 
-function verificationBlock(v, rnt) {
+function verificationBlock(v, rnt, level, score) {
   return html`
     <div class="verify card">
       <h3>${v.label}</h3>
+      <p>${trustBadge(level)} <span class="small muted">Puntaje ${score}/100</span></p>
+      <p class="small ${level === 'registered' ? 'note' : ''}">${TRUST_DESC[level]}</p>
       ${v.items.length ? html`<ul class="verify-list">${v.items.map((i) => html`
         <li><span class="dot" aria-hidden="true"></span><div><strong>${i.name}</strong>
           <span class="small"> ${badge(...CLASSIFICATION[i.classification])}</span>
-          <p class="small muted">Revisado el ${date(i.reviewed_at)}${i.expires_at ? ` · vigente según evidencia hasta ${date(i.expires_at)}` : ''}${i.authority ? ` · Autoridad/fuente: ${i.authority}` : ''}</p></div></li>`)}</ul>` : html`<p>No hay requisitos revisados para mostrar.</p>`}
+          <p class="small muted">Revisado el ${date(i.reviewed_at)}${i.expires_at ? ` · vigente según evidencia hasta ${date(i.expires_at)}` : ''}${i.authority ? ` · Autoridad/fuente: ${i.authority}` : ''}</p></div></li>`)}</ul>` : ''}
       ${rnt ? html`<p class="small">Número de RNT informado por el prestador: <strong>${rnt}</strong>. Verifícalo en la consulta pública oficial del RNT.</p>` : ''}
       <p class="small note">${v.note}</p>
     </div>`;
@@ -189,7 +194,7 @@ export async function experience(main, id) {
           <p class="small">${e.provider.zone} · ${e.provider.activities.join(', ')}</p>
           ${wa ? html`<a class="btn btn-wa" id="wa" href="${wa}" target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>` : html`<p class="small muted">Este prestador no publicó un WhatsApp. Usa el formulario de solicitud.</p>`}
         </div>
-        ${verificationBlock(e.provider.verification, e.provider.rnt_number)}
+        ${verificationBlock(e.provider.verification, e.provider.rnt_number, e.provider.trust_level, e.provider.score)}
         <div class="card" id="request-box">
           <h2>Solicitar información o reserva</h2>
           <p class="small note">No es una reserva confirmada ni un pago. El prestador te responde y acuerdan directamente fecha, precio final y forma de pago.</p>
@@ -228,12 +233,13 @@ export async function providerProfile(main, id) {
       <div class="detail-main">
         <h1>${p.business_name}</h1>
         <p class="meta">${p.zone} · ${p.activities.join(', ')} · ${stars(p.rating.average, p.rating.count)}</p>
+        <p>${trustBadge(p.trust_level)}</p>
         <p class="chips">${p.community_based ? badge('Iniciativa comunitaria', 'purple') : ''}${p.is_demo ? badge('Perfil de demostración', 'muted') : ''}</p>
         <p class="lead">${p.public_description}</p>
         <h2>Experiencias publicadas</h2>
-        <div class="grid">${p.experiences.map((e) => html`<a class="card" href="#/experiencia/${e.id}"><h3>${e.title}</h3><p>${cop(e.price_amount)} · ${hours(e.duration_minutes)} · ${e.zone}</p></a>`)}</div>
+        <div class="grid">${p.experiences.map((e) => html`<a class="card" href="#/experiencia/${e.id}"><h3>${e.title}</h3><p>${cop(e.price_amount)} ${e.price_unit_label} · ${e.zone}</p></a>`)}</div>
       </div>
-      <aside class="detail-side">${verificationBlock(p.verification, p.rnt_number)}</aside>
+      <aside class="detail-side">${verificationBlock(p.verification, p.rnt_number, p.trust_level, p.score)}</aside>
     </div>`);
 }
 
@@ -285,14 +291,17 @@ export async function indicators(main) {
     <div class="stats">
       <div class="stat card"><span class="n">${m.providers.registered}</span><span>Prestadores registrados <span class="small muted">(${m.providers.registered_demo} demo)</span></span></div>
       <div class="stat card"><span class="n">${m.providers.diagnoses_completed}</span><span>Diagnósticos completados</span></div>
-      <div class="stat card"><span class="n">${m.providers.in_process_not_eligible}</span><span>En proceso (aún no habilitados)</span></div>
-      <div class="stat card"><span class="n">${m.providers.eligible_for_publication}</span><span>Habilitados internamente para publicar</span></div>
+      <div class="stat card"><span class="n">${m.providers.by_level.registered || 0}</span><span>Registrados (sin verificar)</span></div>
+      <div class="stat card"><span class="n">${m.providers.by_level.verified || 0}</span><span>Verificados</span></div>
+      <div class="stat card"><span class="n">${m.providers.by_level.on_the_way || 0}</span><span>En camino a formalizarse</span></div>
+      <div class="stat card"><span class="n">${m.providers.by_level.formalized || 0}</span><span>Formalizados</span></div>
+      <div class="stat card"><span class="n">${m.demand.carnet_scans}</span><span>Escaneos de carnets por turistas</span></div>
       <div class="stat card"><span class="n">${m.experiences.published}</span><span>Experiencias publicadas <span class="small muted">(${m.experiences.community_published} comunitarias)</span></span></div>
       <div class="stat card"><span class="n">${m.demand.contact_requests}</span><span>Solicitudes de contacto <span class="small muted">(${m.demand.response_rate_pct ?? '—'}% respondidas)</span></span></div>
       <div class="stat card"><span class="n">${m.demand.views_outside_traditional_zones_pct ?? '—'}${m.demand.views_outside_traditional_zones_pct == null ? '' : '%'}</span><span>Visitas a fichas fuera de zonas tradicionales</span></div>
       <div class="stat card"><span class="n">${m.trust.reviews_visible}</span><span>Reseñas visibles (todas con interacción confirmada)</span></div>
     </div>
-    <p class="small muted"><span>${m.demand.note_requests}</span> <span>"Habilitado internamente" significa que cumple las reglas de publicación de la plataforma; no equivale a una autorización estatal.</span></p>
+    <p class="small muted"><span>${m.demand.note_requests}</span> <span>"Formalizado" significa que tiene los registros que aplican a su actividad, revisados por la plataforma; no equivale a una autorización estatal. Los vendedores "en camino" no son vendedores formalizados.</span></p>
     <div class="two-col">
       <section class="card"><h2>Experiencias por zona</h2><table><thead><tr><th>Zona</th><th>Publicadas</th></tr></thead><tbody>${rows(m.experiences.by_zone)}</tbody></table></section>
       <section class="card"><h2>Experiencias por categoría</h2><table><thead><tr><th>Categoría</th><th>Publicadas</th></tr></thead><tbody>${rows(m.experiences.by_category)}</tbody></table></section>

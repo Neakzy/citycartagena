@@ -19,6 +19,17 @@ export const ACTIVITIES = [
   { code: 'artesania', name: 'Artesanía y productos locales', description: 'Venta o talleres de productos hechos en el barrio.' },
 ];
 
+export const PRICE_UNITS = { per_person: 'por persona', per_group: 'por grupo', per_hour: 'por hora', per_activity: 'por actividad', per_unit: 'por unidad' };
+
+// ¿Qué vendes? Cada opción define la actividad y la categoría por defecto del vendedor.
+export const VENDOR_KINDS = [
+  { code: 'food', icon: '🍽️', label: 'Comida y bebidas', activity: 'gastronomia', category: 'gastronomia', example: 'Pescado frito con arroz de coco' },
+  { code: 'crafts', icon: '🛍️', label: 'Artesanías y productos', activity: 'artesania', category: 'artesania', example: 'Manilla tejida' },
+  { code: 'boat', icon: '🚤', label: 'Paseos en bote o canoa', activity: 'nautica', category: 'nautica', example: 'Paseo en canoa por el manglar' },
+  { code: 'guide', icon: '🧭', label: 'Guía o recorridos a pie', activity: 'guianza', category: 'cultura_historia', example: 'Recorrido por el barrio' },
+  { code: 'beach', icon: '🏖️', label: 'Servicios en la playa', activity: 'recreativa', category: 'playas_islas', example: 'Alquiler de silla y sombrilla' },
+];
+
 export const CATEGORIES = [
   { code: 'playas_islas', name: 'Playas e islas (sin embarcación)', required_activity: 'recreativa' },
   { code: 'gastronomia', name: 'Gastronomía', required_activity: 'gastronomia' },

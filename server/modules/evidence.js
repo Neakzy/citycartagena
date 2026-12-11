@@ -108,7 +108,8 @@ export function register(router) {
     const evidence = (await ctx.db.all('SELECT id, kind, original_name, mime, size_bytes, declaration_text, version, created_at FROM evidence_files WHERE compliance_item_id = ? ORDER BY version DESC', item.id));
     const reviews = (await ctx.db.all(`SELECT er.decision, er.reason, er.rule_version, er.created_at, u.display_name AS reviewer FROM evidence_reviews er
       JOIN users u ON u.id = er.reviewer_id WHERE er.compliance_item_id = ? ORDER BY er.id DESC`, item.id));
-    return { item, provider: { id: p.id, business_name: p.business_name, zone: p.zone, is_demo: !!p.is_demo }, own_profile: p.user_id === ctx.user.id, rule, evidence, reviews };
+    const hasPhoto = !!(await ctx.db.get('SELECT 1 AS ok FROM vendor_photos WHERE provider_id = ?', p.id));
+    return { item, provider: { id: p.id, business_name: p.business_name, zone: p.zone, is_demo: !!p.is_demo, photo_url: hasPhoto ? `/api/vendors/${p.id}/photo` : null }, own_profile: p.user_id === ctx.user.id, rule, evidence, reviews };
   });
 
   // URL temporal firmada para ver un archivo; se audita cada emisión.
@@ -181,6 +182,11 @@ export function register(router) {
       await audit(t, u.id, 'evidence.reviewed', 'provider_compliance_item', item.id, { decision: body.decision, rule: rule.code, rule_version: rule.version });
       const label = { approved: 'aprobada', rejected: 'rechazada', corrections_required: 'requiere correcciones' }[body.decision];
       await notify(t, p.user_id, `Tu evidencia "${rule.name}" fue ${label}. ${body.decision === 'approved' ? '' : 'Motivo: ' + body.reason}`.trim(), '#/prestador/ruta');
+      // Privacidad: la imagen del documento de identidad se borra apenas se revisa; solo queda el resultado
+      if (rule.code === 'GEN-IDENT' && body.decision !== 'corrections_required') {
+        await t.run('DELETE FROM evidence_blobs WHERE evidence_id IN (SELECT id FROM evidence_files WHERE compliance_item_id = ?)', item.id);
+        await audit(t, u.id, 'evidence.id_image_deleted_after_review', 'provider_compliance_item', item.id);
+      }
       await recomputeProvider(t, p.id, u.id);
     });
     return { ok: true };

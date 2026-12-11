@@ -5,15 +5,33 @@ Prototipo del **Reto 1 “Turismo con sello local: turismo inclusivo y formal”
 
 > ¿Cómo podríamos ayudar a los prestadores turísticos locales, en su mayoría informales, a formalizarse, ganarse la confianza del turista y vender más a precios justos en Cartagena, incluido el Gran Malecón del Mar?
 
+## La idea: una escalera de confianza para vendedores informales
+
+La informalidad existe y seguirá existiendo, así que CityCartagena **no pide documentos para aparecer ni para vender**. En lugar de una puerta, ofrece una escalera:
+
+| Nivel | Qué significa | Cómo se llega |
+|---|---|---|
+| **Registrado** | Existe en la plataforma | Celular + qué vende + un precio (menos de un minuto, sin correo ni contraseña) |
+| **Verificado** | Una persona revisó su identidad | Revisión humana de su documento (la imagen se borra tras revisarla) |
+| **En camino** | Verificado y avanzando en sus registros | Puntaje desde 55 |
+| **Formalizado** | Tiene los registros que aplican a su actividad, revisados por la plataforma | Puntaje desde 75 **y** todos los requisitos obligatorios de su actividad aprobados |
+
+- **Puntaje de 0 a 100**: presencia (15), identidad (20), confianza (20) y formalización (45). Solo suman hechos verificados; los documentos vencidos restan.
+- **Incentivos reales**: más visibilidad en el catálogo (orden explicable, sin pagos), un carnet con QR que el turista puede escanear y un panel con cuántas personas lo escanearon y qué paso da más puntos.
+- **Carnet con QR**: el turista lo escanea y ve, sin iniciar sesión, la foto, el nivel, lo que se revisó y la **lista de precios**, con un botón para reportar. Nunca muestra documento ni celular. Si se pierde, se reemplaza y el QR anterior deja de servir.
+- Los niveles describen lo que revisó la plataforma; **no son una certificación del Estado**.
+
+> **Decisión de producto (11 de diciembre de 2026):** cualquier vendedor puede publicar sin documentos. Hay un riesgo jurídico abierto: si CityCartagena se considera una "plataforma digital de servicios turísticos" (Ley 2068 de 2020, art. 3 num. 8), el art. 38 num. 4 la obliga a no publicar ofertas de prestadores sin RNT activo y el art. 39 la hace responder por publicidad engañosa. Debe resolverlo un abogado antes de operar con usuarios reales. Ver la [matriz legal](docs/legal-compliance/legal-requirements-matrix.md).
+
 ## Qué hace
 
 | Para prestadores (La Boquilla, Crespo, Marbella…) | Para turistas |
 |---|---|
-| Se registran y caracterizan su actividad | Exploran experiencias por barrio, categoría, precio y duración |
+| Se registran con el celular y un código | Exploran experiencias por barrio, categoría, precio y duración |
 | Responden un **diagnóstico adaptativo** según la actividad | Ven **precio informativo**, qué incluye y qué no, costos adicionales y condiciones |
 | Reciben una **ruta de formalización** con requisitos aplicables y por qué se piden | Ven el **prestador responsable** y qué requisitos revisó la plataforma (sin documentos) |
-| Suben **evidencias privadas** que revisa una persona | Envían **solicitudes de información/reserva no pagadas** |
-| Publican experiencias **solo si cumplen** los requisitos obligatorios de su actividad | Reseñan **solo** tras una interacción confirmada por ambas partes |
+| Suben **evidencias privadas** que revisa una persona; reciben un **carnet con QR** | Escanean el carnet y verifican nivel y precios; envían **solicitudes de información/reserva no pagadas** |
+| Publican su oferta y precios **sin documentos**; suben de nivel con puntos | Reseñan **solo** tras una interacción confirmada por ambas partes |
 | Responden solicitudes y reseñas, y ven estadísticas | Usan un **asistente** que recomienda solo fichas reales |
 
 **Decisiones no negociables:**
@@ -79,6 +97,8 @@ Las tablas tienen RLS activo y los permisos de `anon` y `authenticated` revocado
 | `SESSION_TTL_HOURS` | Duración de sesión | `12` |
 | `TRUST_PROXY` | `true` detrás de un proxy (usa `X-Forwarded-For` para rate limiting) | `false` |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Crea una cuenta admin (contraseña ≥ 12 caracteres). Sin ellas no hay admin | — |
+| `OTP_MODE` | Acceso por celular. Solo existe `demo`: el código se muestra en pantalla (no hay proveedor de WhatsApp/SMS conectado) | `demo` |
+| `PUBLIC_BASE_URL` | URL pública que se codifica en el QR (si se omite, se usa el host de la petición) | — |
 | `OPENAI_API_KEY` | Activa el asistente con IA (OpenAI). Sin ella funciona en **modo guiado** | — |
 | `OPENAI_MODEL` | Modelo de OpenAI del asistente | `gpt-4.1-mini` |
 | `DEMO_PASSWORD` | Contraseña de cuentas demo al hacer seed | `demo-cartagena` |
@@ -137,6 +157,8 @@ docs/           plan, arquitectura, permisos, matriz legal, flujos, pruebas, gui
 - Las evidencias se guardan en la base de datos (`bytea`, máximo 5 MB). Con más volumen convendría Supabase Storage.
 - El rate limiting vive en memoria, así que funciona con una sola instancia del servidor.
 - Notificaciones solo dentro de la aplicación (sin correo ni WhatsApp automáticos).
+- **El código de acceso por celular es de demostración:** se muestra en pantalla. Para operar de verdad hay que conectar un proveedor de WhatsApp o SMS.
+- El carnet es digital (imprimible desde el navegador). El carnet físico y los gestores de campo que registran vendedores desde su propio celular son el siguiente paso.
 - Las fotos de las experiencias son portadas generadas por categoría: no se usan imágenes de terceros.
 - La interfaz está en **español e inglés** (selector ES | EN). El contenido escrito por los prestadores (fichas, reseñas) y las citas normativas se muestran en su idioma original.
 

@@ -69,7 +69,7 @@ export const TOOL_DEFINITIONS = [
 const isInt = (v) => Number.isInteger(v) && v > 0;
 
 function compactExperience(e) {
-  return { experience_id: e.id, title: e.title, category: e.category_name, zone: e.zone, price_cop: e.price_amount, price_unit: e.price_unit_label, duration_minutes: e.duration_minutes, community_based: e.community_based, provider_id: e.provider_id, provider: e.provider_name, rating: e.rating, demo_data: e.is_demo };
+  return { trust_level: e.trust_level, experience_id: e.id, title: e.title, category: e.category_name, zone: e.zone, price_cop: e.price_amount, price_unit: e.price_unit_label, duration_minutes: e.duration_minutes, community_based: e.community_based, provider_id: e.provider_id, provider: e.provider_name, rating: e.rating, demo_data: e.is_demo };
 }
 
 export async function buildItinerary(db, ids, startTime) {
@@ -126,7 +126,7 @@ export async function runTool(db, name, input, { userId }) {
     case 'get_provider_public_profile': {
       if (!isInt(input.provider_id)) throw new Error('provider_id inválido.');
       const p = (await db.get('SELECT * FROM provider_profiles WHERE id = ?', input.provider_id));
-      if (!p || !['eligible', 'published'].includes(p.status)) return { result: { error: 'Ese prestador no tiene perfil público.' }, sources: [] };
+      if (!p || p.manually_suspended) return { result: { error: 'Ese prestador no tiene perfil público.' }, sources: [] };
       const pub = await publicProvider(db, p);
       return { result: pub, sources: [{ type: 'provider', id: pub.id, title: pub.business_name }] };
     }

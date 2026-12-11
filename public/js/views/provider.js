@@ -1,30 +1,32 @@
 // Panel del prestador: caracterización, diagnóstico, ruta de formalización, evidencias, experiencias, solicitudes y reseñas.
 import { api } from '../api.js';
+import { t } from '../i18n.js';
+import { carnetCard, trustBadge, resizeImage } from './vendor.js';
 import { html, raw, render, $, $$, toast, formData, submitting, badge, statusBadge, cop, hours, date, dateTime,
-  PROVIDER_STATUS, ITEM_STATUS, LEVEL, CLASSIFICATION, REQUEST_STATUS_TONE } from '../ui.js';
+  PROVIDER_STATUS, ITEM_STATUS, LEVEL, CLASSIFICATION, REQUEST_STATUS_TONE, TRUST_LEVEL } from '../ui.js';
 import { state, requireLogin, hasRole, getCatalog, go, refreshMe } from '../state.js';
 
 const TABS = [
-  ['', 'Resumen'], ['perfil', '1. Perfil'], ['diagnostico', '2. Diagnóstico'], ['ruta', '3. Ruta y evidencias'],
-  ['experiencias', '4. Experiencias'], ['solicitudes', 'Solicitudes'], ['resenas', 'Reseñas'],
+  ['', 'Resumen'], ['carnet', 'Mi carnet y puntaje'], ['experiencias', 'Mis ofertas'], ['ruta', 'Formalizar'],
+  ['solicitudes', 'Solicitudes'], ['resenas', 'Reseñas'], ['perfil', 'Perfil'], ['diagnostico', 'Diagnóstico'],
 ];
 
 export async function panel(main, tab = '') {
   if (!requireLogin()) return;
   if (!hasRole('provider')) return activateProvider(main);
   if (state.me.mode !== 'provider') { await api.post('/api/auth/mode', { mode: 'provider' }); await refreshMe(); window.dispatchEvent(new Event('app:refresh-nav')); }
-  const { provider, stats } = await api.get('/api/provider/me');
-  if (!provider && tab !== 'perfil') { go('#/prestador/perfil'); return; }
+  const { provider, stats, trust } = await api.get('/api/provider/me');
+  if (!provider && tab !== 'perfil') { go('#/vender'); return; }
   render(main, html`
     <div class="panel-head">
-      <div><p class="eyebrow">Panel del prestador</p><h1>${provider ? provider.business_name : 'Crea tu perfil'}</h1></div>
-      ${provider ? statusBadge(PROVIDER_STATUS, provider.status) : ''}
+      <div><p class="eyebrow">Panel del vendedor</p><h1>${provider ? provider.business_name : 'Crea tu perfil'}</h1></div>
+      ${provider ? html`<div class="head-level">${trustBadge(provider.trust_level)} <span class="small muted">${provider.score}/100</span></div>` : ''}
     </div>
     <nav class="tabs" aria-label="Secciones del panel">${TABS.map(([k, l]) => html`<a href="#/prestador${k ? `/${k}` : ''}" ${k === tab ? raw('aria-current="page"') : ''} ${!provider && k !== 'perfil' ? raw('aria-disabled="true" tabindex="-1" class="disabled"') : ''}>${l}</a>`)}</nav>
     <div id="tab"></div>`);
   const target = $('#tab');
-  const views = { '': summary, perfil: profileForm, diagnostico: diagnosis, ruta: roadmap, experiencias: experiences, solicitudes: requests, resenas: reviews };
-  await (views[tab] || summary)(target, provider, stats);
+  const views = { '': summary, carnet, perfil: profileForm, diagnostico: diagnosis, ruta: roadmap, experiencias: experiences, solicitudes: requests, resenas: reviews };
+  await (views[tab] || summary)(target, provider, stats, trust);
 }
 
 async function activateProvider(main) {
@@ -43,26 +45,17 @@ async function activateProvider(main) {
   });
 }
 
-function nextStep(p, rm) {
-  if (!p.activities.length) return ['Completa tu perfil', '#/prestador/perfil'];
-  if (p.status === 'draft') return ['Responde el diagnóstico (2 minutos)', '#/prestador/diagnostico'];
-  if (['eligible'].includes(p.status)) return ['Publica tu primera experiencia', '#/prestador/experiencias'];
-  if (p.status === 'published') return ['Revisa tus solicitudes', '#/prestador/solicitudes'];
-  const blocking = rm?.steps.filter((s) => s.blocking) || [];
-  const actionable = blocking.find((s) => ['pending', 'corrections_required', 'rejected', 'expired'].includes(s.status));
-  if (actionable) return [`Siguiente paso: ${actionable.name}`, '#/prestador/ruta'];
-  return ['Tus evidencias están en revisión', '#/prestador/ruta'];
-}
-
-async function summary(target, p, stats) {
+async function summary(target, p, stats, trust) {
   const { roadmap: rm } = await api.get('/api/provider/me/roadmap');
-  const [label, href] = nextStep(p, rm);
-  const pct = rm.progress.total ? Math.round((rm.progress.done / rm.progress.total) * 100) : 0;
+  const first = trust.next[0];
   render(target, html`
-    <div class="card next-step"><p class="eyebrow">Tu siguiente paso</p><h2>${label}</h2><a class="btn" href="${href}">Continuar</a></div>
+    <div class="card next-step"><p class="eyebrow">Tu siguiente paso</p>
+      <h2>${trust.level === 'formalized' ? '¡Estás formalizado! Mantén tus documentos al día.' : first ? `${first.label} (+${first.gain} puntos)` : 'Sigue vendiendo'}</h2>
+      ${first ? html`<a class="btn" href="${first.action || '#/prestador/carnet'}">Hacerlo ahora</a>` : ''}</div>
     <div class="stats">
-      <div class="stat card"><span class="n">${rm.progress.done}/${rm.progress.total}</span><span>Requisitos aplicables aprobados</span><div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span></span></div></div>
-      <div class="stat card"><span class="n">${stats.views}</span><span>Visitas a tu perfil y experiencias</span></div>
+      <div class="stat card"><span class="n">${p.score}</span><span>Tu puntaje (de 100) · ${trustBadge(p.trust_level)}</span><progress max="100" value="${p.score}"></progress></div>
+      <div class="stat card"><span class="n">${stats.carnet_scans}</span><span>Veces que escanearon tu carnet</span></div>
+      <div class="stat card"><span class="n">${stats.views}</span><span>Visitas a tu perfil y ofertas</span></div>
       <div class="stat card"><span class="n">${stats.requests}</span><span>Solicitudes recibidas <span class="small muted">(${stats.requests_open} sin responder)</span></span></div>
       <div class="stat card"><span class="n">${stats.contact_clicks}</span><span>Clics en WhatsApp</span></div>
       <div class="stat card"><span class="n">${stats.reviews.avg ?? '—'}</span><span>Calificación (${stats.reviews.n} reseñas)</span></div>
@@ -70,8 +63,51 @@ async function summary(target, p, stats) {
     <p class="small muted">Las solicitudes no equivalen a ventas: la plataforma no registra transacciones.</p>
     ${rm.advisor_notes.length ? html`<section class="card"><h2>Orientaciones de tu asesor</h2>${rm.advisor_notes.map((n) => html`<p><strong>${n.advisor}</strong> <span class="small muted">${dateTime(n.created_at)}</span><br>${n.note}</p>`)}</section>` : ''}
     <p class="note small">${rm.disclaimer}</p>`);
-  // CSP no permite atributos style en línea: el ancho se aplica vía CSSOM
-  const bar = $('.bar span', target); if (bar) bar.style.width = `${pct}%`;
+}
+
+const BLOCK_NAMES = { presence: 'Presencia', identity: 'Identidad', trust: 'Confianza', formalization: 'Formalización' };
+
+async function carnet(target) {
+  const { carnet: c, trust } = await api.get('/api/vendor/me/carnet');
+  const nextLevel = trust.nextLevel ? TRUST_LEVEL[trust.nextLevel][0] : null;
+  render(target, html`
+    <div class="two-col">
+      <div>
+        <div class="carnet-wrap">${carnetCard(c)}</div>
+        <div class="actions no-print">
+          <button class="btn" id="print" type="button">Imprimir o guardar PDF</button>
+          <a class="btn btn-wa" id="share" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=${encodeURIComponent(`Mi carnet de vendedor en CityCartagena (puedes verificarme): ${c.url}`)}">Compartir por WhatsApp</a>
+        </div>
+        <div class="actions no-print">
+          <label class="btn btn-ghost">Cambiar mi foto<input type="file" id="photo" accept="image/*" hidden></label>
+          <button class="btn btn-ghost" id="rotate" type="button">Perdí mi carnet</button>
+        </div>
+        <p class="small muted no-print">Enlace de tu carnet: <a href="${c.url}">${c.url}</a></p>
+      </div>
+      <div class="no-print">
+        <section class="card">
+          <h2>Tu puntaje: ${trust.score}/100</h2>
+          <p>${trustBadge(c.level)} ${nextLevel ? html`<span class="small muted">siguiente nivel: ${nextLevel}</span>` : ''}</p>
+          <p class="small muted">Verificado: identidad revisada. En camino: puntaje desde 55. Formalizado: puntaje desde 75 y lo obligatorio de tu actividad aprobado.</p>
+          ${trust.next.length ? html`<h3>Lo que más puntos te da</h3><ul class="next-list">${trust.next.map((n) => html`<li><a href="${n.action || '#/prestador'}"><strong>+${n.gain}</strong> ${n.label}</a></li>`)}</ul>` : ''}
+        </section>
+        ${Object.entries(trust.blocks).map(([k, b]) => html`
+          <section class="card"><h3>${BLOCK_NAMES[k]} <span class="small muted">${b.points}/${b.max}</span></h3><progress max="${b.max}" value="${b.points}"></progress>
+            <ul class="score-list">${trust.items.filter((i) => i.block === k).map((i) => html`<li class="${i.done ? 'done' : ''}"><span aria-hidden="true">${i.done ? '✔' : '○'}</span> ${i.label} <span class="small muted">${i.points}/${Math.round(i.max * 10) / 10}</span></li>`)}</ul>
+          </section>`)}
+        <p class="small muted">El puntaje solo suma cosas verificadas. Si un documento vence, esos puntos se pierden hasta renovarlo.</p>
+      </div>
+    </div>`);
+  $('#print').addEventListener('click', () => window.print());
+  $('#photo').addEventListener('change', async (ev) => {
+    const f = ev.target.files[0];
+    if (!f) return;
+    try { await api.upload('/api/vendor/me/photo', await resizeImage(f)); toast('Foto guardada.'); carnet(target); } catch (e) { toast(e.message, 'error'); }
+  });
+  $('#rotate').addEventListener('click', async () => {
+    if (!confirm(t('Se creará un carnet nuevo y el QR anterior dejará de funcionar. ¿Continuar?'))) return;
+    try { await api.post('/api/vendor/me/carnet/rotate'); toast('Listo: el carnet anterior ya no sirve.'); carnet(target); } catch (e) { toast(e.message, 'error'); }
+  });
 }
 
 async function profileForm(target, p) {
@@ -130,7 +166,7 @@ function stepCard(s, activityNames) {
   return html`
     <article class="step card ${s.blocking ? 'step-blocking' : ''} ${s.applies ? '' : 'step-na'}">
       <header class="step-head">
-        <div><h3>${s.name}</h3><p class="small muted">${s.activity === '*' ? 'Todas las actividades' : activityNames[s.activity] || s.activity} · ${LEVEL[s.level]}${s.blocking ? ' · bloquea tu publicación' : ''}</p></div>
+        <div><h3>${s.name}</h3><p class="small muted">${s.activity === '*' ? 'Todas las actividades' : activityNames[s.activity] || s.activity} · ${LEVEL[s.level]}${s.blocking ? ' · necesario para ser Formalizado' : ''}</p></div>
         ${statusBadge(ITEM_STATUS, s.status)}
       </header>
       ${s.applies ? html`
@@ -179,7 +215,7 @@ async function roadmap(target, p) {
     <section class="card">
       <h2>Tu ruta de formalización</h2>
       <p>${rm.progress.done} de ${rm.progress.total} requisitos aplicables aprobados.</p>
-      <ul class="elig">${Object.entries(rm.eligibility.by_activity).map(([a, v]) => html`<li>${badge(v.eligible ? 'Puede publicar' : 'Aún no puede publicar', v.eligible ? 'ok' : 'warn')} <strong>${names[a]}</strong>${!v.eligible ? html` <span class="small muted">— faltan: ${[...rm.eligibility.general_blockers, ...v.blockers].join(', ')}</span>` : ''}</li>`)}</ul>
+      <ul class="elig">${Object.entries(rm.eligibility.by_activity).map(([a, v]) => html`<li>${badge(v.eligible ? 'Cumple lo obligatorio' : 'Falta lo obligatorio', v.eligible ? 'ok' : 'warn')} <strong>${names[a]}</strong>${!v.eligible ? html` <span class="small muted">— faltan: ${[...rm.eligibility.general_blockers, ...v.blockers].join(', ')}</span>` : ''}</li>`)}</ul>
       <p class="small note">${rm.disclaimer}</p>
       <p class="small legend">Leyenda: ${badge('Enviado · en revisión', 'warn')} la plataforma recibió tu evidencia · ${badge('Revisado y aprobado por la plataforma', 'ok')} un revisor humano la aprobó (no es una certificación oficial) · ${badge('Pendiente de validación jurídica', 'warn')} la regla aún debe confirmarla un abogado.</p>
     </section>
@@ -218,7 +254,7 @@ function experienceForm(cat, e = {}, publishable = []) {
       <div class="field"><label for="x-desc">Descripción</label><textarea id="x-desc" name="description" rows="4" required minlength="30" maxlength="2000">${e.description || ''}</textarea></div>
       <div class="two-col">
         <div class="field"><label for="x-price">Precio total informativo en pesos (COP), con impuestos incluidos</label><input id="x-price" name="price_amount" type="number" min="0" step="1000" data-type="int" required value="${e.price_amount ?? ''}"></div>
-        <div class="field"><label for="x-unit">Unidad del precio</label><select id="x-unit" name="price_unit">${[['per_person', 'por persona'], ['per_group', 'por grupo'], ['per_hour', 'por hora'], ['per_activity', 'por actividad']].map(([v, l]) => html`<option value="${v}" ${opt(v, e.price_unit)}>${l}</option>`)}</select></div>
+        <div class="field"><label for="x-unit">Unidad del precio</label><select id="x-unit" name="price_unit">${[['per_person', 'por persona'], ['per_group', 'por grupo'], ['per_hour', 'por hora'], ['per_activity', 'por actividad'], ['per_unit', 'por unidad']].map(([v, l]) => html`<option value="${v}" ${opt(v, e.price_unit)}>${l}</option>`)}</select></div>
       </div>
       <div class="field"><label for="x-pn">Notas del precio (opcional)</label><input id="x-pn" name="price_notes" maxlength="300" value="${e.price_notes || ''}" placeholder="Ej.: niños menores de 6 años no pagan"></div>
       <div class="field"><label for="x-inc">Qué incluye</label><textarea id="x-inc" name="includes" rows="2" required minlength="3">${e.includes || ''}</textarea></div>
@@ -244,10 +280,9 @@ function experienceForm(cat, e = {}, publishable = []) {
 async function experiences(target) {
   const [{ items, publishable_categories: pc }, cat] = await Promise.all([api.get('/api/provider/me/experiences'), getCatalog()]);
   const statusLabel = { draft: ['Borrador', 'muted'], published: ['Publicada', 'ok'], suspended: ['Suspendida', 'danger'], archived: ['Archivada', 'muted'] };
-  const anyPublishable = pc.some((c) => c.ok);
   render(target, html`
-    <div class="section-head"><h2>Tus experiencias</h2><button class="btn" id="new-exp">Nueva experiencia</button></div>
-    ${!anyPublishable ? html`<p class="note">Puedes preparar borradores, pero aún no puedes publicar: completa los requisitos obligatorios de tu <a href="#/prestador/ruta">ruta</a>.</p>` : ''}
+    <div class="section-head"><h2>Tus ofertas y precios</h2><div class="actions"><button class="btn" id="quick-exp">Oferta rápida</button><button class="btn btn-ghost" id="new-exp">Oferta completa</button></div></div>
+    <p class="small muted">Tu lista de precios es lo primero que ve el turista al escanear tu carnet. Puedes publicar sin documentos.</p>
     <div id="exp-editor"></div>
     ${items.length ? items.map((e) => html`
       <article class="card row exp-row">
@@ -255,7 +290,6 @@ async function experiences(target) {
           <h3>${e.title}</h3>
           <p class="small muted">${cop(e.price_amount)} ${e.price_unit_label} · ${hours(e.duration_minutes)} · ${e.zone}</p>
           ${e.suspended_reason ? html`<p class="reason small">${e.suspended_reason}</p>` : ''}
-          ${!e.can_publish && e.status !== 'published' ? html`<p class="small muted">No publicable aún: ${e.publish_block_reason}</p>` : ''}
         </div>
         <div class="row-actions">
           ${badge(...statusLabel[e.status])}
@@ -277,6 +311,26 @@ async function experiences(target) {
     });
   };
   $('#new-exp', target).addEventListener('click', () => open({}));
+  $('#quick-exp', target).addEventListener('click', () => {
+    render(editor, html`
+      <form id="quick-form" class="card" novalidate>
+        <h2>Oferta rápida</h2>
+        <div class="field"><label for="q-t">¿Qué vendes?</label><input id="q-t" name="title" maxlength="100" required placeholder="Ej.: Coco frío"></div>
+        <div class="two-col">
+          <div class="field"><label for="q-p">Precio en pesos</label><input id="q-p" name="price_amount" type="number" inputmode="numeric" min="0" step="500" data-type="int" required></div>
+          <div class="field"><label for="q-u">Se cobra</label><select id="q-u" name="price_unit">${Object.entries(cat.price_units).map(([v, l]) => html`<option value="${v}" ${v === 'per_unit' ? raw('selected') : ''}>${l}</option>`)}</select></div>
+        </div>
+        <p class="form-error" hidden tabindex="-1"></p>
+        <div class="actions"><button class="btn" type="submit">Publicar ahora</button><button class="btn btn-ghost" type="button" id="q-cancel">Cancelar</button></div>
+      </form>`);
+    editor.scrollIntoView({ behavior: 'smooth' });
+    $('#q-cancel', editor).addEventListener('click', () => render(editor, ''));
+    $('#quick-form', editor).addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const ok = await submitting(ev.target, () => api.post('/api/provider/me/quick-offer', formData(ev.target)));
+      if (ok) { toast('¡Publicada! Ya aparece en el catálogo.'); experiences(target); }
+    });
+  });
   $$('[data-edit]', target).forEach((b) => b.addEventListener('click', () => open(items.find((x) => x.id === Number(b.dataset.edit)))));
   $$('[data-pub]', target).forEach((b) => b.addEventListener('click', async () => {
     try { await api.post(`/api/provider/me/experiences/${b.dataset.pub}/publish`); toast('¡Publicada! Ya aparece en el catálogo.'); experiences(target); } catch (e) { toast(e.message, 'error'); }

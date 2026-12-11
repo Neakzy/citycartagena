@@ -2,6 +2,7 @@
 // Reglas más sensibles del producto: cubiertas por tests/eligibility.test.js
 import { now } from '../db.js';
 import { audit, notify } from '../lib/audit.js';
+import { applyTrust } from './trust.js';
 
 const RULE_COLUMNS = `rv.name, rv.description, rv.why_text, rv.activity_code, rv.level, rv.condition_json, rv.blocks_publication,
   rv.legal_basis, rv.article, rv.authority, rv.official_url, rv.classification, rv.evidence_type, rv.expected_evidence,
@@ -138,8 +139,9 @@ export async function syncComplianceItems(db, providerId) {
 }
 
 /**
- * Recalcula el estado del prestador a partir de la evaluación y suspende experiencias publicadas
- * que hayan perdido su habilitación interna (requisito vencido, rechazado o regla cambiada).
+ * Recalcula el estado de formalización del prestador y su puntaje/nivel de confianza.
+ * IMPORTANTE (decisión de producto): los requisitos ya NO bloquean ni suspenden la publicación.
+ * Solo la suspensión administrativa manual retira a un vendedor del catálogo.
  */
 export async function recomputeProvider(db, providerId, actorId = null) {
   const ev = await evaluateProvider(db, providerId);
@@ -147,39 +149,22 @@ export async function recomputeProvider(db, providerId, actorId = null) {
   const { provider, evaluation, answers } = ev;
   const ts = now();
 
-  // Persistir vencimientos detectados
+  // Un documento vencido baja el nivel (no suspende): se avisa para que lo renueve
   for (const r of evaluation.results) {
     if (r.status === 'expired' && r.item?.status === 'approved') {
       await db.run("UPDATE provider_compliance_items SET status='expired', last_reason=?, updated_at=? WHERE id=?",
         'La evidencia venció. Sube una versión vigente.', ts, r.item.id);
       await audit(db, actorId, 'compliance.expired', 'provider_compliance_item', r.item.id, { rule: r.code });
-      await notify(db, provider.user_id, `Tu evidencia "${r.name}" venció. Súbela de nuevo para mantener tus publicaciones.`, '#/prestador/ruta');
-    }
-  }
-
-  // Suspender experiencias publicadas cuya categoría ya no es publicable
-  const published = await db.all(`SELECT e.id, e.title, c.required_activity FROM experiences e JOIN experience_categories c ON c.code = e.category_code
-    WHERE e.provider_id = ? AND e.status = 'published'`, providerId);
-  let autoSuspended = 0;
-  for (const e of published) {
-    const check = canPublishCategory(evaluation, e.required_activity);
-    if (!check.ok || provider.manually_suspended) {
-      await db.run("UPDATE experiences SET status='suspended', suspended_reason=?, updated_at=? WHERE id=?",
-        provider.manually_suspended ? 'Prestador suspendido por administración.' : `Suspensión automática: ${check.reason}`, ts, e.id);
-      await audit(db, actorId, 'experience.auto_suspended', 'experience', e.id, { reason: check.reason || 'manual' });
-      await notify(db, provider.user_id, `Tu experiencia "${e.title}" se suspendió: ${check.reason || 'suspensión administrativa'}`, '#/prestador/experiencias');
-      autoSuspended += 1;
+      await notify(db, provider.user_id, `Tu evidencia "${r.name}" venció. Renuévala para recuperar tus puntos.`, '#/prestador/ruta');
     }
   }
 
   const items = (await db.all('SELECT status FROM provider_compliance_items WHERE provider_id = ?', providerId)).map((r) => r.status);
   const stillPublished = (await db.get("SELECT COUNT(*) AS n FROM experiences WHERE provider_id = ? AND status = 'published'", providerId)).n;
-  const hasSuspended = (await db.get("SELECT COUNT(*) AS n FROM experiences WHERE provider_id = ? AND status = 'suspended'", providerId)).n > 0;
   let status;
   if (provider.manually_suspended) status = 'suspended';
   else if (!answers) status = 'draft';
   else if (evaluation.eligibleAny) status = stillPublished > 0 ? 'published' : 'eligible';
-  else if (autoSuspended > 0 || provider.status === 'published' || (provider.status === 'suspended' && hasSuspended)) status = 'suspended';
   else if (items.some((s) => s === 'corrections_required' || s === 'rejected' || s === 'expired')) status = 'corrections_required';
   else if (items.some((s) => s === 'submitted' || s === 'review_required')) status = 'under_review';
   else if (items.some((s) => s === 'approved')) status = 'in_progress';
@@ -189,7 +174,9 @@ export async function recomputeProvider(db, providerId, actorId = null) {
     await db.run('UPDATE provider_profiles SET status = ?, updated_at = ? WHERE id = ?', status, ts, providerId);
     await audit(db, actorId, 'provider.status_changed', 'provider_profile', providerId, { from: provider.status, to: status });
   }
-  return { ...ev, status };
+  const trust = await applyTrust(db, ev, actorId);
+  const fresh = await db.get('SELECT * FROM provider_profiles WHERE id = ?', providerId);
+  return { ...ev, provider: fresh, status, trust };
 }
 
 /**

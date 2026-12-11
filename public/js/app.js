@@ -9,6 +9,7 @@ import * as tourist from './views/tourist.js';
 import * as provider from './views/provider.js';
 import * as staff from './views/staff.js';
 import * as assistant from './views/assistant.js';
+import * as vendor from './views/vendor.js';
 
 const ROUTES = [
   [/^\/?$/, pub.home],
@@ -32,6 +33,8 @@ const ROUTES = [
   [/^\/moderacion$/, staff.moderation],
   [/^\/admin(?:\/([a-z-]+))?$/, staff.admin],
   [/^\/asistente$/, assistant.view],
+  [/^\/vender$/, vendor.join],
+  [/^\/v\/([a-f0-9]{32})$/, vendor.verifyPage],
 ];
 
 function navLink(href, label, current) {
@@ -55,6 +58,7 @@ export function renderNav() {
       ${navLink('#/explorar', 'Explorar', cur)}
       ${navLink('#/descubre', 'Barrios y lugares', cur)}
       ${navLink('#/asistente', 'Asistente', cur)}
+      ${!hasRole('provider') || me.mode !== 'provider' ? navLink('#/vender', 'Vender gratis', cur) : ''}
       ${staffLinks}
     </div>
     <div class="nav-user">

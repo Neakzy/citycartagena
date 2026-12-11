@@ -32,7 +32,7 @@ async function user(db, email, name, roles, password) {
 
 async function provider(db, userId, p) {
   const id = Number((await db.run(`INSERT INTO provider_profiles (user_id, business_name, public_description, zone, community_based, public_rnt_number, diagnosis_json, is_demo)
-    VALUES (?,?,?,?,?,?,?,1) RETURNING id`, userId, p.name, p.description, p.zone, p.community ? 1 : 0, p.rnt ?? null, JSON.stringify(p.answers))).id);
+    VALUES (?,?,?,?,?,?,?,1) RETURNING id`, userId, p.name, p.description, p.zone, p.community ? 1 : 0, p.rnt ?? null, p.answers ? JSON.stringify(p.answers) : null)).id);
   for (const a of p.activities) (await db.run('INSERT INTO provider_activities (provider_id, activity_code) VALUES (?,?)', id, a));
   await syncComplianceItems(db, id);
   return id;
@@ -107,9 +107,13 @@ export async function seedDemo(db, config) {
       marbella: await user(t, 'marbella@demo.invalid', 'Prestador demo (Marbella)', ['tourist', 'provider'], rnd()),
       tierrabomba: await user(t, 'tierrabomba@demo.invalid', 'Prestadora demo (Tierra Bomba)', ['tourist', 'provider'], rnd()),
       getsemani: await user(t, 'getsemani@demo.invalid', 'Prestador demo (Getsemaní)', ['tourist', 'provider'], rnd()),
+      luis: await user(t, 'luis@demo.invalid', 'Luis (vendedor informal demo)', ['tourist', 'provider'], rnd()),
       tourist2: await user(t, 'viajero@demo.invalid', 'Carlos (turista demo)', ['tourist'], rnd()),
       tourist3: await user(t, 'viajera@demo.invalid', 'Laura (turista demo)', ['tourist'], rnd()),
     };
+    // Celulares FICTICIOS (el prefijo 57 seguido de ceros no corresponde a ningún celular real)
+    const fakePhones = [[ids['prestador@demo.local'], '570000000001'], [ids['prestador2@demo.local'], '570000000002'], [owners.manglar, '570000000003'], [owners.crespo, '570000000004'], [owners.marbella, '570000000005'], [owners.getsemani, '570000000007'], [owners.luis, '570000000008']];
+    for (const [uid, ph] of fakePhones) await t.run('UPDATE users SET phone = ?, phone_verified_at = ? WHERE id = ?', ph, new Date().toISOString(), uid);
     const reviewer = ids['revisor@demo.local'];
 
     // 1. Gastronomía comunitaria en La Boquilla — publicado (cumplimiento simulado)
@@ -161,7 +165,7 @@ export async function seedDemo(db, config) {
       description: 'Guía ficticio que cuenta la historia barrial de Crespo. Perfil de demostración; el número de RNT mostrado es ficticio.',
       answers: { operates_as_business: 'yes', has_rnt: 'yes' },
     });
-    await setItems(t, p3, reviewer, owners.crespo, { 'GEN-IDENT': 'approved', 'GEN-TRANSPARENCIA': 'approved', 'GUIA-TARJETA': 'approved', 'GUIA-RNT': 'approved' });
+    await setItems(t, p3, reviewer, owners.crespo, { 'GEN-IDENT': 'approved', 'GEN-TRANSPARENCIA': 'approved', 'GEN-RUT': 'approved', 'GEN-MERCANTIL': 'approved', 'GUIA-TARJETA': 'approved', 'GUIA-RNT': 'approved' });
     await experience(t, p3, {
       category: 'cultura_historia', zone: 'Crespo', title: 'Caminata de historia barrial: Crespo y su frente de mar',
       description: 'Recorrido a pie por Crespo: cómo nació el barrio, sus casas republicanas, la relación con el mar y las transformaciones recientes del frente costero.',
@@ -189,7 +193,7 @@ export async function seedDemo(db, config) {
       description: 'Pequeño café ficticio de barrio con dulces típicos. Perfil de demostración.',
       answers: { operates_as_business: 'yes', has_rnt: 'no', gastro_rnt_threshold: 'no' },
     });
-    await setItems(t, p5, reviewer, ids['prestador2@demo.local'], { 'GEN-IDENT': 'approved', 'GEN-TRANSPARENCIA': 'approved', 'GAST-MANIPULACION': 'approved' });
+    await setItems(t, p5, reviewer, ids['prestador2@demo.local'], { 'GEN-IDENT': 'approved', 'GEN-TRANSPARENCIA': 'approved' });
     await experience(t, p5, {
       category: 'gastronomia', zone: 'Manga', title: 'Tarde de café y dulces típicos en Manga',
       description: 'Degustación de café colombiano y dulces cartageneros (cocadas, alegrías, enyucado) con historias de las casas antiguas de Manga.',
@@ -219,7 +223,15 @@ export async function seedDemo(db, config) {
       duration: 120, meeting_point: 'Plaza principal de Getsemaní (punto demo).',
     });
 
-    for (const pid of [p1, p2, p3, p4, p5, p6, p7]) await recomputeProvider(t, pid, null);
+    // 8. Vendedor informal SIN ningún documento: aparece y vende igual (nivel "Registrado")
+    const p8 = await provider(t, owners.luis, {
+      name: 'Coco frío de Don Luis (demo)', zone: 'Bocagrande', community: false, activities: ['gastronomia'],
+      description: 'Vendedor ficticio de playa que acaba de registrarse con su celular. Perfil de demostración.', answers: null,
+    });
+    const quick = { includes: 'A confirmar directamente con el vendedor', excludes: 'A confirmar directamente con el vendedor', extra_costs: 'Consúltalo con el vendedor antes de comprar', duration: 60, meeting_point: 'Donde esté el vendedor: confírmalo con él', cancellation_policy: 'A convenir directamente con el vendedor' };
+    await experience(t, p8, { ...quick, category: 'gastronomia', zone: 'Bocagrande', title: 'Coco frío', description: 'Coco frío. A confirmar directamente con el vendedor.', price: 6000, unit: 'per_unit' });
+    await experience(t, p8, { ...quick, category: 'gastronomia', zone: 'Bocagrande', title: 'Cocada de panela', description: 'Cocada de panela. A confirmar directamente con el vendedor.', price: 3000, unit: 'per_unit' });
+    for (const pid of [p1, p2, p3, p4, p5, p6, p7, p8]) await recomputeProvider(t, pid, null);
 
     // Interacciones y reseñas (vinculadas a solicitudes cerradas por ambas partes)
     await closedRequestWithReview(t, { experienceId: e3, providerId: p2, touristId: owners.tourist2, providerUserId: owners.manglar, rating: 5, comment: 'Precio igual al publicado y explicaron todo sobre el manglar. (reseña demo)', daysAgo: 12 });

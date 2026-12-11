@@ -5,6 +5,7 @@ import { validate, intParam } from '../lib/validate.js';
 import { requireRole, requireUser } from '../lib/auth.js';
 import { audit, notify } from '../lib/audit.js';
 import { now } from '../db.js';
+import { recomputeProvider } from './requirements.js';
 
 export const REQUEST_STATUS_LABELS = {
   sent: 'Solicitud enviada (sin confirmar)',
@@ -26,9 +27,9 @@ const CREATE_SCHEMA = {
 export async function createContactRequest(db, { touristId, experienceId, input, via = 'form' }) {
   const b = validate(input, CREATE_SCHEMA);
   if (b.preferred_date && new Date(`${b.preferred_date}T23:59:59`) < new Date()) throw badRequest('La fecha preferida no puede estar en el pasado.');
-  const e = (await db.get(`SELECT e.id, e.title, e.zone, e.provider_id, p.user_id AS owner, p.status AS pstatus FROM experiences e
+  const e = (await db.get(`SELECT e.id, e.title, e.zone, e.provider_id, p.user_id AS owner, p.manually_suspended AS msusp FROM experiences e
     JOIN provider_profiles p ON p.id = e.provider_id WHERE e.id = ? AND e.status = 'published'`, experienceId));
-  if (!e || !['eligible', 'published'].includes(e.pstatus)) throw notFound('La experiencia no está disponible.');
+  if (!e || e.msusp) throw notFound('La experiencia no está disponible.');
   if (e.owner === touristId) throw forbidden('No puedes enviarte una solicitud a ti mismo.');
   const dup = (await db.get("SELECT id FROM contact_requests WHERE tourist_id = ? AND experience_id = ? AND status IN ('sent','responded')", touristId, e.id));
   if (dup) throw conflict('Ya tienes una solicitud abierta para esta experiencia.');
@@ -135,8 +136,9 @@ export function register(router) {
       const other = side === 'tourist' ? r.provider_user_id : r.tourist_id;
       await notify(t, other, `Actualización en la solicitud "${r.experience_title}": ${REQUEST_STATUS_LABELS[to]}`, `#/solicitud/${r.id}`);
       await audit(t, ctx.user.id, `contact_request.${b.action}`, 'contact_request', r.id, { from: r.status, to });
+      await recomputeProvider(t, r.provider_id, ctx.user.id);
     });
-    return { ok: true, request: await view(ctx, { ...loadRequest(ctx, r.id).r }, side) };
+    return { ok: true, request: await view(ctx, (await loadRequest(ctx, r.id)).r, side) };
   });
 
   // ── Reseñas: solo tras interacción confirmada por ambas partes ──
@@ -154,6 +156,7 @@ export function register(router) {
     const id = Number((await ctx.db.run(`INSERT INTO reviews (experience_id, provider_id, tourist_id, contact_request_id, rating, comment, verification) VALUES (?,?,?,?,?,?,'interaction_confirmed_by_both') RETURNING id`, r.experience_id, r.provider_id, r.tourist_id, r.id, b.rating, b.comment)).id);
     await notify(ctx.db, r.provider_user_id, `Recibiste una reseña para "${r.experience_title}".`, '#/prestador/resenas');
     await audit(ctx.db, ctx.user.id, 'review.created', 'review', id, { rating: b.rating });
+    await recomputeProvider(ctx.db, r.provider_id, ctx.user.id);
     return { ok: true, id };
   });
 
@@ -208,6 +211,8 @@ export function register(router) {
       if (b.action === 'hide') (await t.run("UPDATE reviews SET status = 'hidden', moderation_reason = ? WHERE id = ?", b.resolution, rep.review_id));
       (await t.run("UPDATE review_reports SET status = 'resolved', resolution = ?, resolved_by = ? WHERE review_id = ? AND status = 'open'", b.resolution, u.id, rep.review_id));
       await audit(t, u.id, `review.moderation_${b.action}`, 'review', rep.review_id, { report: rep.id });
+      const rv = await t.get('SELECT provider_id FROM reviews WHERE id = ?', rep.review_id);
+      await recomputeProvider(t, rv.provider_id, u.id);
     });
     return { ok: true };
   });

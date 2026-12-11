@@ -10,13 +10,14 @@ import * as evidence from './modules/evidence.js';
 import * as experiences from './modules/experiences.js';
 import * as contactRequests from './modules/contact-requests.js';
 import * as admin from './modules/admin.js';
+import * as vendor from './modules/vendor.js';
 import * as assistant from './modules/assistant/index.js';
 
 const HANDLED = Symbol('handled');
 
 export function createApp({ db, config }) {
   const router = new Router();
-  for (const m of [auth, providers, evidence, experiences, contactRequests, admin, assistant]) m.register(router);
+  for (const m of [auth, providers, evidence, experiences, contactRequests, vendor, admin, assistant]) m.register(router);
   router.get('/api/health', () => ({ ok: true }));
   const hit = createRateLimiter();
   const scale = config.rateLimitScale || 1; // solo las pruebas lo cambian
@@ -34,6 +35,9 @@ export function createApp({ db, config }) {
         event, f.experience_id ?? null, f.provider_id ?? null, f.zone ?? null),
     };
     try {
+      // Enlace corto del QR: /v/<token> abre la verificación en la app
+      const short = url.pathname.match(/^\/v\/([a-f0-9]{32})$/);
+      if (short && req.method === 'GET') { res.writeHead(302, { Location: `/#/v/${short[1]}`, 'Cache-Control': 'no-store' }); res.end(); return; }
       if (!url.pathname.startsWith('/api/')) {
         if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Método no permitido.');
         if (!serveStatic(config.publicDir, url.pathname, res)) throw new HttpError(404, 'No encontrado.');

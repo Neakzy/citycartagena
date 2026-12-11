@@ -42,6 +42,7 @@ export async function login(main) {
         <p class="form-error" hidden tabindex="-1"></p>
         <button class="btn" type="submit">Entrar</button>
         <p class="small">¿No tienes cuenta? <a href="#/registro">Crear cuenta</a></p>
+        <p class="small">¿Vendes en la playa o en tu barrio? <a href="#/vender">Entra o regístrate solo con tu celular</a></p>
       </form>
       <aside class="card">
         <h2>Cuentas de demostración</h2>
@@ -149,8 +150,10 @@ export async function terms(main) {
         <li>No expide RNT, tarjetas profesionales, permisos, autorizaciones ni certificaciones oficiales.</li>
         <li>Una solicitud de contacto no es una reserva confirmada. El acuerdo final ocurre entre turista y prestador.</li>
       </ul>
-      <h2>Revisión de requisitos</h2>
-      <p>Los prestadores se publican cuando un revisor de la plataforma aprueba las evidencias de los requisitos que nuestras reglas consideran obligatorios para su actividad. Esta revisión es interna: no reemplaza la verificación en registros oficiales. Si un requisito vence o es rechazado, la publicación se suspende automáticamente.</p>
+      <h2>Niveles de confianza</h2>
+      <p>Cualquier vendedor puede aparecer y ofrecer sus productos o servicios sin tener todos sus documentos. Cada vendedor tiene un nivel que indica qué revisó la plataforma: Registrado (aún sin verificar), Verificado (identidad revisada por una persona), En camino (avanzando en sus registros) y Formalizado (tiene los registros que aplican a su actividad). Esta revisión es interna: no reemplaza la verificación en registros oficiales ni es una certificación del Estado. Si un documento vence o es rechazado, el nivel baja. Solo la administración puede retirar a un vendedor, por ejemplo tras una denuncia confirmada.</p>
+      <h2>Carnet con QR</h2>
+      <p>El carnet permite al turista verificar el nivel del vendedor y ver su lista de precios. Muestra su foto y el nombre de su negocio; nunca su documento ni su celular.</p>
       <h2>Precios</h2>
       <p>Los precios son informativos y los define cada prestador. La plataforma no fija tarifas.</p>
     </article>`);

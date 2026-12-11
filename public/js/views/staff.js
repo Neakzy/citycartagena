@@ -1,8 +1,9 @@
 // Vistas de equipo: revisión documental, asesoría, editorial, moderación y administración.
 import { api } from '../api.js';
+import { trustBadge } from './vendor.js';
 import { t } from '../i18n.js';
 import { html, raw, render, $, $$, toast, formData, submitting, badge, statusBadge, dateTime, date,
-  ITEM_STATUS, PROVIDER_STATUS, CLASSIFICATION, LEVEL } from '../ui.js';
+  ITEM_STATUS, PROVIDER_STATUS, CLASSIFICATION, LEVEL, TRUST_LEVEL } from '../ui.js';
 import { requireLogin, hasRole, getCatalog, go } from '../state.js';
 
 function guard(main, role) {
@@ -35,13 +36,15 @@ async function reviewItem(main, id) {
       <div class="detail-main">
         <h1>${d.rule.name}</h1>
         <p>${d.provider.business_name} · ${d.provider.zone} ${d.provider.is_demo ? badge('Demo', 'muted') : ''} ${statusBadge(ITEM_STATUS, d.item.status)}</p>
+        ${d.provider.photo_url ? html`<div class="card"><p class="small muted">Foto del carnet del vendedor, para compararla con el documento:</p><img class="review-photo" src="${d.provider.photo_url}" alt="Foto del vendedor"></div>` : html`<p class="small note">El vendedor aún no subió su foto del carnet.</p>`}
+        ${d.rule.code === 'GEN-IDENT' ? html`<p class="small note">Por privacidad, la imagen del documento se borra automáticamente al registrar tu decisión.</p>` : ''}
         <section class="card">
           <h2>Regla vigente (v${d.rule.version})</h2>
           <dl class="facts">
             <dt>Descripción</dt><dd>${d.rule.description}</dd>
             <dt>Evidencia esperada</dt><dd>${d.rule.expected_evidence}</dd>
             <dt>Método de verificación</dt><dd>${d.rule.verification_method}</dd>
-            <dt>Nivel</dt><dd>${LEVEL[d.rule.level]}${d.rule.blocks_publication ? ' · bloquea publicación' : ''}</dd>
+            <dt>Nivel</dt><dd>${LEVEL[d.rule.level]}${d.rule.blocks_publication ? ' · necesario para Formalizado' : ''}</dd>
             <dt>Clasificación</dt><dd>${badge(...CLASSIFICATION[d.rule.classification])}</dd>
             ${d.rule.legal_basis ? html`<dt>Referencia</dt><dd>${d.rule.legal_basis}</dd>` : ''}
             ${d.rule.evidence_validity_days ? html`<dt>Vigencia por defecto</dt><dd>${d.rule.evidence_validity_days} días</dd>` : ''}
@@ -93,7 +96,7 @@ export async function advisor(main) {
     ${items.map((p) => html`
       <article class="card">
         <div class="row"><div><h2>${p.business_name}</h2><p class="small muted">${p.zone} · ${p.progress.done}/${p.progress.total} requisitos aprobados ${p.is_demo ? '· demo' : ''}</p></div>${statusBadge(PROVIDER_STATUS, p.status)}</div>
-        ${p.blockers.length ? html`<p class="small"><strong>Bloquean publicación:</strong> ${p.blockers.map((b) => `${b.name} (${ITEM_STATUS[b.status]?.[0] || b.status})`).join('; ')}</p>` : ''}
+        ${p.blockers.length ? html`<p class="small"><strong>Necesarios para Formalizado:</strong> ${p.blockers.map((b) => `${b.name} (${ITEM_STATUS[b.status]?.[0] || b.status})`).join('; ')}</p>` : ''}
         ${p.needs_advice.length ? html`<p class="small note">Requieren orientación (respondió "no estoy seguro/a"): ${p.needs_advice.join('; ')}</p>` : ''}
         <form data-note="${p.id}" novalidate><div class="field"><label>Nueva orientación</label><textarea name="note" rows="2" required minlength="5" maxlength="1000"></textarea></div><p class="form-error" hidden tabindex="-1"></p><button class="btn btn-sm" type="submit">Enviar orientación</button></form>
       </article>`)}`);
@@ -150,10 +153,18 @@ export async function editorial(main) {
 // ── Moderación ──
 export async function moderation(main) {
   if (!guard(main, 'moderator')) return;
-  const { items } = await api.get('/api/moderation/reports');
+  const [{ items }, { items: vreports }] = await Promise.all([api.get('/api/moderation/reports'), api.get('/api/moderation/vendor-reports')]);
   render(main, html`
-    <h1>Moderación de reseñas</h1>
+    <h1>Moderación</h1>
     <p class="small muted">Decide con motivos. Cada decisión queda en la bitácora de auditoría.</p>
+    <h2>Reportes de vendedores (desde el QR)</h2>
+    ${vreports.length ? vreports.map((r) => html`
+      <article class="card">
+        <p>${badge(r.status === 'open' ? 'Abierto' : 'Resuelto', r.status === 'open' ? 'warn' : 'muted')} · <strong>${r.business_name}</strong> ${trustBadge(r.trust_level)} · ${dateTime(r.created_at)}</p>
+        <p><strong>Motivo del reporte:</strong> ${r.reason}</p>
+        ${r.status === 'open' ? html`<form data-vmod="${r.id}" novalidate><div class="field"><label>Resolución (motivo)</label><input name="resolution" required minlength="5"></div><p class="form-error" hidden tabindex="-1"></p><button class="btn btn-sm" type="submit">Marcar como resuelto</button></form>` : html`<p class="small muted">Resolución: ${r.resolution}</p>`}
+      </article>`) : html`<div class="card empty"><p>No hay reportes de vendedores.</p></div>`}
+    <h2>Reseñas reportadas</h2>
     ${items.length ? items.map((r) => html`
       <article class="card">
         <p>${badge(r.status === 'open' ? 'Abierto' : 'Resuelto', r.status === 'open' ? 'warn' : 'muted')} · ${r.experience_title} · ${dateTime(r.created_at)}</p>
@@ -167,6 +178,11 @@ export async function moderation(main) {
             <button class="btn btn-sm btn-ghost" name="action" value="hide" type="submit">Ocultar reseña</button>
           </form>` : html`<p class="small muted">Resolución: ${r.resolution} · reseña ${r.review_status === 'hidden' ? 'oculta' : 'visible'}</p>`}
       </article>`) : html`<div class="card empty"><p>No hay reportes.</p></div>`}`);
+  $$('[data-vmod]').forEach((f) => f.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const ok = await submitting(f, () => api.post(`/api/moderation/vendor-reports/${f.dataset.vmod}`, formData(f)));
+    if (ok) { toast('Reporte resuelto.'); moderation(main); }
+  }));
   $$('[data-mod]').forEach((f) => f.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const action = ev.submitter?.value || 'keep';
@@ -204,14 +220,16 @@ export async function admin(main, tab = '') {
       <div class="stat card"><span class="n">${m.providers.registered}</span><span>Prestadores (${m.providers.registered_demo} demo)</span></div>
       <div class="stat card"><span class="n">${m.providers.diagnoses_completed}</span><span>Diagnósticos completados</span></div>
       <div class="stat card"><span class="n">${m.providers.roadmaps_started}</span><span>Rutas iniciadas (con evidencia)</span></div>
-      <div class="stat card"><span class="n">${m.providers.eligible_for_publication}</span><span>Habilitados internamente</span></div>
+      <div class="stat card"><span class="n">${m.providers.avg_score}</span><span>Puntaje promedio de los vendedores</span></div>
+      <div class="stat card"><span class="n">${m.demand.carnet_scans}</span><span>Escaneos de carnets</span></div>
       <div class="stat card"><span class="n">${m.providers.avg_review_resolution_hours ?? '—'}</span><span>Horas promedio hasta revisión</span></div>
       <div class="stat card"><span class="n">${m.demand.contact_requests}</span><span>Solicitudes (${m.demand.response_rate_pct ?? '—'}% respondidas)</span></div>
       <div class="stat card"><span class="n">${m.experiences.updated_last_90_days_pct ?? '—'}%</span><span>Fichas actualizadas en 90 días</span></div>
       <div class="stat card"><span class="n">${m.trust.reports_open}</span><span>Reportes abiertos</span></div>
     </div>
     <div class="two-col">
-      <section class="card"><h2>Estados de prestadores</h2><ul>${Object.entries(m.providers.by_status).map(([k, v]) => html`<li>${PROVIDER_STATUS[k]?.[0] || k}: ${v}</li>`)}</ul></section>
+      <section class="card"><h2>Vendedores por nivel</h2><ul>${Object.entries(TRUST_LEVEL).map(([k, [l]]) => html`<li>${l}: ${m.providers.by_level[k] || 0}</li>`)}</ul></section>
+      <section class="card"><h2>Estado de formalización</h2><ul>${Object.entries(m.providers.by_status).map(([k, v]) => html`<li>${PROVIDER_STATUS[k]?.[0] || k}: ${v}</li>`)}</ul></section>
       <section class="card"><h2>Visitas por zona</h2>${list(m.demand.views_by_zone, 'zone')}</section>
       <section class="card"><h2>Solicitudes por zona</h2>${list(m.demand.requests_by_zone, 'zone')}</section>
       <section class="card"><h2>Publicadas por categoría</h2>${list(m.experiences.by_category, 'category')}</section>
@@ -230,7 +248,7 @@ async function adminRules(t) {
             <div class="field"><label>Nivel</label><select name="level">${Object.entries(LEVEL).map(([v, l]) => html`<option value="${v}" ${v === r.level ? raw('selected') : ''}>${l}</option>`)}</select></div>
             <div class="field"><label>Clasificación</label><select name="classification">${Object.entries(CLASSIFICATION).map(([v, [l]]) => html`<option value="${v}" ${v === r.classification ? raw('selected') : ''}>${l}</option>`)}</select></div>
           </div>
-          <label class="check"><input type="checkbox" name="blocks_publication" ${r.blocks_publication ? raw('checked') : ''}> Bloquea publicación</label>
+          <label class="check"><input type="checkbox" name="blocks_publication" ${r.blocks_publication ? raw('checked') : ''}> Obligatorio para Formalizado</label>
           <div class="field"><label>Referencia normativa</label><input name="legal_basis" value="${r.legal_basis || ''}"></div>
           <div class="field"><label>URL oficial consultada</label><input name="official_url" value="${r.official_url || ''}" placeholder="https://…"></div>
           <div class="field"><label>Motivo del cambio (obligatorio)</label><input name="reason" required minlength="10"></div>

@@ -5,11 +5,10 @@ import { validate, intParam } from '../lib/validate.js';
 import { requireRole } from '../lib/auth.js';
 import { audit } from '../lib/audit.js';
 import { now } from '../db.js';
-import { ZONES, ACTIVITIES, CATEGORIES, DIAGNOSIS_QUESTIONS } from './catalog.js';
+import { ZONES, ACTIVITIES, CATEGORIES, DIAGNOSIS_QUESTIONS, VENDOR_KINDS, PRICE_UNITS } from './catalog.js';
 import { evaluateProvider, recomputeProvider, syncComplianceItems } from './requirements.js';
 
 const ACTIVITY_CODES = ACTIVITIES.map((a) => a.code);
-const PUBLIC_STATUSES = ['eligible', 'published'];
 
 export async function getOwnProvider(ctx) {
   const u = requireRole(ctx, 'provider');
@@ -52,11 +51,13 @@ export async function buildRoadmap(db, providerId) {
 }
 
 export function register(router) {
-  router.get('/api/catalog', () => ({ zones: ZONES, activities: ACTIVITIES, categories: CATEGORIES, questions: DIAGNOSIS_QUESTIONS }));
+  router.get('/api/catalog', () => ({ zones: ZONES, activities: ACTIVITIES, categories: CATEGORIES, questions: DIAGNOSIS_QUESTIONS, vendor_kinds: VENDOR_KINDS, price_units: PRICE_UNITS }));
 
   router.get('/api/provider/me', async (ctx) => {
-    const p = await getOwnProvider(ctx);
-    if (!p) return { provider: null };
+    const own = await getOwnProvider(ctx);
+    if (!own) return { provider: null };
+    const ev = await recomputeProvider(ctx.db, own.id, ctx.user.id); // detecta vencimientos y refresca el puntaje
+    const p = ev.provider;
     const activities = (await ctx.db.all('SELECT activity_code FROM provider_activities WHERE provider_id = ?', p.id)).map((r) => r.activity_code);
     const stats = {
       views: (await ctx.db.get("SELECT COUNT(*) n FROM analytics_events WHERE provider_id = ? AND event IN ('experience_view','provider_view')", p.id)).n,
@@ -64,8 +65,9 @@ export function register(router) {
       requests: (await ctx.db.get('SELECT COUNT(*) n FROM contact_requests WHERE provider_id = ?', p.id)).n,
       requests_open: (await ctx.db.get("SELECT COUNT(*) n FROM contact_requests WHERE provider_id = ? AND status IN ('sent')", p.id)).n,
       reviews: (await ctx.db.get("SELECT COUNT(*) n, ROUND(AVG(rating),1) avg FROM reviews WHERE provider_id = ? AND status = 'visible'", p.id)),
+      carnet_scans: (await ctx.db.get("SELECT COUNT(*) n FROM analytics_events WHERE provider_id = ? AND event = 'carnet_scan'", p.id)).n,
     };
-    return { provider: { ...p, diagnosis_json: undefined, activities }, stats };
+    return { provider: { ...p, diagnosis_json: undefined, has_diagnosis: !!p.diagnosis_json, activities }, stats, trust: ev.trust };
   });
 
   router.put('/api/provider/me', async (ctx) => {
@@ -133,7 +135,7 @@ export function register(router) {
   router.get('/api/providers/:id', async (ctx) => {
     const id = intParam(ctx.params.id);
     const p = (await ctx.db.get('SELECT * FROM provider_profiles WHERE id = ?', id));
-    if (!p || !PUBLIC_STATUSES.includes(p.status)) throw notFound('Este prestador no tiene un perfil público.');
+    if (!p || p.manually_suspended) throw notFound('Este prestador no tiene un perfil público.');
     await ctx.track('provider_view', { provider_id: id, zone: p.zone });
     return { provider: await publicProvider(ctx.db, p) };
   });
@@ -185,6 +187,9 @@ export async function publicProvider(db, p) {
       items: verified,
     },
     rating: { average: reviews.avg, count: reviews.n },
-    experiences: (await db.all(`SELECT id, title, category_code, price_amount, price_unit, duration_minutes, zone FROM experiences WHERE provider_id = ? AND status = 'published' ORDER BY published_at DESC`, p.id)),
+    trust_level: p.trust_level, score: p.score, level_since: p.level_since,
+    photo_url: (await db.get('SELECT 1 AS ok FROM vendor_photos WHERE provider_id = ?', p.id)) ? `/api/vendors/${p.id}/photo` : null,
+    experiences: (await db.all(`SELECT id, title, category_code, price_amount, price_unit, duration_minutes, zone FROM experiences WHERE provider_id = ? AND status = 'published' ORDER BY published_at DESC`, p.id))
+      .map((e) => ({ ...e, price_unit_label: PRICE_UNITS[e.price_unit] })),
   };
 }

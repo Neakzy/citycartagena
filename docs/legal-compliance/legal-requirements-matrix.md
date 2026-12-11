@@ -15,6 +15,21 @@
 
 No se pudo consultar el Gestor Normativo de Función Pública (error de certificado TLS del sitio). Se usaron el normograma de la DIAN y el PDF oficial de MinCIT.
 
+## 1.1 Decisión de producto del 11 de diciembre de 2026 y su riesgo jurídico
+
+El equipo decidió que **cualquier vendedor pueda aparecer y vender sin documentos**, porque la informalidad existe y la plataforma busca acompañarla hacia la formalización con un sistema de niveles y puntaje (ver README). En consecuencia, **los requisitos ya no bloquean la publicación**: solo determinan el puntaje y el nivel (Registrado, Verificado, En camino, Formalizado).
+
+Esto choca con lo que se leyó en fuente oficial, **si** CityCartagena se considera una "plataforma electrónica o digital de servicios turísticos":
+- Ley 2068 de 2020, art. 38 num. 4: la plataforma debe "no publicar o retirar" las ofertas de prestadores sin inscripción activa y vigente en el RNT.
+- Ley 2068 de 2020, art. 39: el operador responde ante el consumidor por publicidad engañosa si lo permite.
+- Ley 300 de 1996, art. 61: el RNT es requisito previo y obligatorio para operar los prestadores de servicios turísticos de la lista del art. 62 (alojamiento, agencias, guías, transporte turístico, entre otros).
+
+Mitigaciones ya implementadas: el nivel "Registrado" se muestra con la leyenda "aún sin verificar su identidad: confirma precios y condiciones directamente con él"; los niveles nunca se presentan como certificación del Estado; "Formalizado" exige los requisitos obligatorios de la actividad; la plataforma no cobra, no recauda pagos ni cobra comisión; y la suspensión administrativa retira a un vendedor del catálogo y del QR.
+
+**Pendiente para un abogado:** (1) si el modelo encaja en la definición de plataforma del art. 3 num. 8 (la definición habla de intermediarios que cobran comisión y de permitir reservar o pagar; el prototipo no cobra ni reserva); (2) qué categorías de vendedores están realmente obligadas al RNT (la lista del art. 62 no incluye, por ejemplo, artesanías ni ventas de comida en la calle); (3) si conviene limitar o etiquetar de otra forma a los prestadores de la lista del RNT que operen sin registro (guías, alojamiento, agencias, transporte), por ejemplo permitir su carnet pero no promoverlos en el catálogo.
+
+**Datos personales (Ley 1581):** la foto y el nombre del negocio son públicos con consentimiento expreso al registrarse. La imagen del documento de identidad se borra automáticamente al registrar la decisión del revisor; solo queda el resultado y la bitácora. El celular nunca se muestra públicamente. Pendiente de validación jurídica si el tratamiento de la foto (dato personal) exige condiciones adicionales.
+
 ## 2. Clasificación usada en el motor
 
 | Clasificación | Significado | Reglas |

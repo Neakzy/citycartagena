@@ -5,11 +5,10 @@ import { requireRole } from '../lib/auth.js';
 import { audit } from '../lib/audit.js';
 import { sha256 } from '../lib/security.js';
 import { now } from '../db.js';
-import { ZONES, CATEGORIES, TRADITIONAL_ZONES } from './catalog.js';
-import { evaluateProvider, canPublishCategory, recomputeProvider } from './requirements.js';
+import { ZONES, CATEGORIES, TRADITIONAL_ZONES, VENDOR_KINDS, PRICE_UNITS } from './catalog.js';
+import { recomputeProvider } from './requirements.js';
 import { getOwnProvider, publicProvider } from './providers.js';
 
-export const PRICE_UNITS = { per_person: 'por persona', per_group: 'por grupo', per_hour: 'por hora', per_activity: 'por actividad' };
 
 const EXPERIENCE_SCHEMA = {
   category_code: { type: 'enum', enum: CATEGORIES.map((c) => c.code), required: true },
@@ -42,12 +41,14 @@ async function ownExperience(ctx, id) {
   return { p, e };
 }
 
-async function publishCheck(db, p, categoryCode) {
+// Decisión de producto: NO se exigen documentos para publicar. Solo la suspensión administrativa lo impide.
+async function publishCheck(db, p) {
   if (p.manually_suspended) return { ok: false, reason: 'Tu perfil está suspendido por administración.' };
-  const cat = CATEGORIES.find((c) => c.code === categoryCode);
-  const ev = await evaluateProvider(db, p.id);
-  return canPublishCategory(ev.evaluation, cat.required_activity);
+  return { ok: true };
 }
+
+const LEVEL_BOOST = { registered: 0, verified: 1, on_the_way: 1.5, formalized: 2 };
+const LEVEL_REASON = { verified: 'Vendedor verificado', on_the_way: 'Vendedor verificado y en camino a formalizarse', formalized: 'Vendedor formalizado' };
 
 // ── Ranking transparente: sin popularidad ni pago; impulso territorial y comunitario explicable ──
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -67,21 +68,23 @@ export function rankExperience(e, terms, day) {
   }
   if (!TRADITIONAL_ZONES.includes(e.zone)) { score += 1.5; reasons.push('Impulso territorial: zona fuera del circuito turístico tradicional'); }
   if (e.community_based) { score += 1; reasons.push('Experiencia comunitaria'); }
+  if (LEVEL_BOOST[e.trust_level]) { score += LEVEL_BOOST[e.trust_level]; reasons.push(LEVEL_REASON[e.trust_level]); }
   // Desempate rotativo diario (no favorece siempre al mismo prestador)
   const tie = parseInt(sha256(`${e.id}:${day}`).slice(0, 6), 16) / 0xffffff;
   return { score: score + tie * 0.5, reasons };
 }
 
 export async function searchExperiences(db, f = {}) {
-  const rows = (await db.all(`SELECT e.*, c.name AS category_name, p.business_name, p.is_demo AS provider_demo,
+  const rows = (await db.all(`SELECT e.*, c.name AS category_name, p.business_name, p.is_demo AS provider_demo, p.trust_level,
       (SELECT COUNT(*) FROM reviews r WHERE r.experience_id = e.id AND r.status = 'visible') AS review_count,
       (SELECT ROUND(AVG(rating),1) FROM reviews r WHERE r.experience_id = e.id AND r.status = 'visible') AS review_avg
     FROM experiences e JOIN experience_categories c ON c.code = e.category_code JOIN provider_profiles p ON p.id = e.provider_id
-    WHERE e.status = 'published' AND p.status IN ('eligible','published')`));
+    WHERE e.status = 'published' AND p.manually_suspended = 0`));
   const terms = norm(f.q).split(/\s+/).filter((t) => t.length > 2);
   const day = new Date().toISOString().slice(0, 10);
   let list = rows.filter((e) => (!f.category || e.category_code === f.category)
     && (!f.zone || e.zone === f.zone)
+    && (!f.verified || e.trust_level !== 'registered')
     && (f.max_price == null || e.price_amount <= f.max_price)
     && (f.min_price == null || e.price_amount >= f.min_price)
     && (f.max_duration == null || e.duration_minutes <= f.max_duration)
@@ -105,7 +108,7 @@ export function publicCard(e) {
     summary: e.description.length > 160 ? `${e.description.slice(0, 157)}…` : e.description,
     price_amount: e.price_amount, price_unit: e.price_unit, price_unit_label: PRICE_UNITS[e.price_unit],
     duration_minutes: e.duration_minutes, community_based: !!e.community_based,
-    provider_id: e.provider_id, provider_name: e.business_name, is_demo: !!e.is_demo || !!e.provider_demo,
+    provider_id: e.provider_id, provider_name: e.business_name, trust_level: e.trust_level, is_demo: !!e.is_demo || !!e.provider_demo,
     rating: { average: e.review_avg ?? null, count: e.review_count ?? 0 },
     ranking_reasons: e.reasons || [],
   };
@@ -115,7 +118,7 @@ export async function experienceDetail(db, id) {
   const e = (await db.get(`SELECT e.*, c.name AS category_name FROM experiences e JOIN experience_categories c ON c.code = e.category_code WHERE e.id = ?`, id));
   if (!e || e.status !== 'published') return null;
   const p = (await db.get('SELECT * FROM provider_profiles WHERE id = ?', e.provider_id));
-  if (!['eligible', 'published'].includes(p.status)) return null;
+  if (p.manually_suspended) return null;
   const reviews = (await db.all(`SELECT r.id, r.rating, r.comment, r.verification, r.provider_response, r.provider_response_at, r.created_at, u.display_name AS author
     FROM reviews r JOIN users u ON u.id = r.tourist_id WHERE r.experience_id = ? AND r.status = 'visible' ORDER BY r.id DESC`, id));
   const fields = Object.fromEntries(FIELDS.map((k) => [k, e[k]]));
@@ -136,7 +139,7 @@ export function register(router) {
     const f = {
       q: (q.get('q') || '').slice(0, 100), category: q.get('category') || '', zone: q.get('zone') || '',
       max_price: num('max_price'), min_price: num('min_price'), max_duration: num('max_duration'),
-      community: q.get('community') === '1', min_rating: num('min_rating'), sort: q.get('sort') || 'relevance',
+      community: q.get('community') === '1', verified: q.get('verified') === '1', min_rating: num('min_rating'), sort: q.get('sort') || 'relevance',
     };
     if (f.q) await ctx.track('search', { zone: f.zone || null });
     return {
@@ -161,7 +164,7 @@ export function register(router) {
 
   router.get('/api/zones', async (ctx) => {
     const exp = (await ctx.db.all(`SELECT e.zone, COUNT(*) n, SUM(e.community_based) community FROM experiences e JOIN provider_profiles p ON p.id = e.provider_id
-      WHERE e.status = 'published' AND p.status IN ('eligible','published') GROUP BY e.zone`));
+      WHERE e.status = 'published' AND p.manually_suspended = 0 GROUP BY e.zone`));
     const ed = (await ctx.db.all('SELECT zone, COUNT(*) n FROM editorial_places WHERE published = 1 GROUP BY zone'));
     return { zones: ZONES.map((z) => ({ zone: z, traditional: TRADITIONAL_ZONES.includes(z), experiences: exp.find((r) => r.zone === z)?.n || 0, community: exp.find((r) => r.zone === z)?.community || 0, editorial: ed.find((r) => r.zone === z)?.n || 0 })) };
   });
@@ -170,23 +173,48 @@ export function register(router) {
   router.get('/api/provider/me/experiences', async (ctx) => {
     const p = await getOwnProvider(ctx);
     if (!p) return { items: [] };
-    const ev = await evaluateProvider(ctx.db, p.id);
     const items = (await ctx.db.all('SELECT * FROM experiences WHERE provider_id = ? ORDER BY updated_at DESC', p.id)).map((e) => {
-      const cat = CATEGORIES.find((c) => c.code === e.category_code);
-      const check = p.manually_suspended ? { ok: false, reason: 'Perfil suspendido.' } : canPublishCategory(ev.evaluation, cat.required_activity);
-      return { ...e, community_based: !!e.community_based, price_unit_label: PRICE_UNITS[e.price_unit], can_publish: check.ok, publish_block_reason: check.reason || null };
+      const ok = !p.manually_suspended;
+      return { ...e, community_based: !!e.community_based, price_unit_label: PRICE_UNITS[e.price_unit], can_publish: ok, publish_block_reason: ok ? null : 'Perfil suspendido.' };
     });
-    return { items, publishable_categories: CATEGORIES.map((c) => ({ ...c, ...canPublishCategory(ev.evaluation, c.required_activity) })) };
+    return { items, publishable_categories: CATEGORIES.map((c) => ({ ...c, ok: !p.manually_suspended })) };
   });
 
   router.post('/api/provider/me/experiences', async (ctx) => {
     const u = requireRole(ctx, 'provider');
     const p = await getOwnProvider(ctx);
     if (!p) throw badRequest('Primero crea tu perfil de prestador.');
-    if (!p.diagnosis_json) throw badRequest('Completa tu diagnóstico de formalización antes de crear experiencias.');
     const b = validate(await readJson(ctx.req), EXPERIENCE_SCHEMA);
     const id = Number((await ctx.db.run(`INSERT INTO experiences (provider_id, ${FIELDS.join(',')}, is_demo) VALUES (?, ${FIELDS.map(() => '?').join(',')}, 0) RETURNING id`, p.id, ...FIELDS.map((k) => (typeof b[k] === 'boolean' ? (b[k] ? 1 : 0) : b[k] ?? null)))).id);
     await audit(ctx.db, u.id, 'experience.created', 'experience', id);
+    return { ok: true, id };
+  });
+
+  // Oferta rápida: 3 datos y queda publicada. Lo que falta se muestra como "a confirmar con el vendedor".
+  router.post('/api/provider/me/quick-offer', async (ctx) => {
+    const u = requireRole(ctx, 'provider');
+    const p = await getOwnProvider(ctx);
+    if (!p) throw badRequest('Primero cuéntanos qué vendes.');
+    if (p.manually_suspended) throw forbidden('Tu perfil está suspendido por administración.');
+    const b = validate(await readJson(ctx.req), {
+      title: { type: 'string', required: true, min: 3, max: 100 },
+      price_amount: { type: 'int', required: true, min: 0, max: 50_000_000 },
+      price_unit: { type: 'enum', enum: Object.keys(PRICE_UNITS), default: 'per_unit' },
+      category_code: { type: 'enum', enum: CATEGORIES.map((c) => c.code) },
+    });
+    let category = b.category_code;
+    if (!category) {
+      const acts = (await ctx.db.all('SELECT activity_code FROM provider_activities WHERE provider_id = ?', p.id)).map((r) => r.activity_code);
+      category = VENDOR_KINDS.find((k) => acts.includes(k.activity))?.category || 'comunitarias';
+    }
+    const TBC = 'A confirmar directamente con el vendedor';
+    const id = (await ctx.db.run(`INSERT INTO experiences (provider_id, category_code, title, description, price_amount, price_unit, includes, excludes, extra_costs,
+        duration_minutes, zone, meeting_point, cancellation_policy, community_based, status, published_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'published',?) RETURNING id`,
+    p.id, category, b.title, `${b.title}. ${TBC}.`, b.price_amount, b.price_unit, TBC, TBC, 'Consúltalo con el vendedor antes de comprar',
+    60, p.zone, 'Donde esté el vendedor: confírmalo con él', 'A convenir directamente con el vendedor', p.community_based ? 1 : 0, now())).id;
+    await audit(ctx.db, u.id, 'experience.quick_published', 'experience', id);
+    await recomputeProvider(ctx.db, p.id, u.id);
     return { ok: true, id };
   });
 
@@ -195,10 +223,6 @@ export function register(router) {
     const { p, e } = await ownExperience(ctx, intParam(ctx.params.id));
     if (e.status === 'suspended' && e.suspended_reason?.startsWith('Suspendida por administración')) throw forbidden('Esta experiencia fue suspendida por administración.');
     const b = validate(await readJson(ctx.req), EXPERIENCE_SCHEMA);
-    if (e.status === 'published') {
-      const check = await publishCheck(ctx.db, p, b.category_code);
-      if (!check.ok) throw conflict(`No puedes cambiar a esta categoría mientras esté publicada: ${check.reason}`);
-    }
     (await ctx.db.run(`UPDATE experiences SET ${FIELDS.map((k) => `${k}=?`).join(',')}, updated_at=? WHERE id=?`, ...FIELDS.map((k) => (typeof b[k] === 'boolean' ? (b[k] ? 1 : 0) : b[k] ?? null)), now(), e.id));
     await audit(ctx.db, u.id, 'experience.updated', 'experience', e.id);
     return { ok: true };
@@ -209,7 +233,7 @@ export function register(router) {
     const { p, e } = await ownExperience(ctx, intParam(ctx.params.id));
     if (e.status === 'published') return { ok: true };
     if (e.status === 'suspended' && e.suspended_reason?.startsWith('Suspendida por administración')) throw forbidden('Esta experiencia fue suspendida por administración.');
-    const check = await publishCheck(ctx.db, p, e.category_code);
+    const check = await publishCheck(ctx.db, p);
     if (!check.ok) throw conflict(`No se puede publicar: ${check.reason}`);
     await ctx.db.tx(async (t) => {
       (await t.run("UPDATE experiences SET status='published', suspended_reason=NULL, published_at=COALESCE(published_at, ?), updated_at=? WHERE id=?", now(), now(), e.id));

@@ -2,6 +2,12 @@
 
 **Antes de empezar:** abre el enlace público en dos ventanas (normal e incógnito) para tener dos sesiones a la vez. Si el hosting estuvo inactivo, ábrelo unos minutos antes para despertarlo. Contraseña de todas las cuentas demo: `demo-cartagena`.
 
+## 0. El vendedor informal (60 s): el corazón de la propuesta
+1. En el celular (o con la ventana angosta): **Vender gratis** → escribe cualquier celular → el código de demostración aparece en pantalla → nombre y aceptar → **¿Qué vendes?** (Comida y bebidas) → barrio → precio (por ejemplo "Coco frío", 6000, por unidad) → **Publicar y aparecer**.
+2. Sin un solo documento ya tiene **carnet con QR** y ya aparece en **Explorar**. Muestra el puntaje (15/100) y "+20 Identidad verificada" como el siguiente paso.
+3. Abre el QR (o `/v/…`) como turista: nivel **Registrado**, lista de precios y botón para reportar. Compáralo con **Sabores de La Boquilla** (Formalizado) y **Coco frío de Don Luis** (Registrado, sin documentos) en Explorar con el filtro "Solo vendedores verificados".
+4. Frase clave: "No le pedimos papeles para vender; le damos razones para querer tenerlos."
+
 ## 1. El problema, visto por el turista (40 s)
 1. Inicio: “Experiencias con gente de los barrios, con precios y condiciones claras”. Muestra las 4 garantías de confianza.
 2. **Explorar** → orden “Relevancia”: lee la explicación y el “Por qué aparece aquí”. La Boquilla, Crespo y Marbella aparecen antes que Getsemaní por el **impulso territorial**, que es explicable y no se paga.

@@ -34,7 +34,9 @@ test('flujo completo: registro → diagnóstico → evidencia → revisión → 
   const exp = await prov.post('/api/provider/me/experiences', EXPERIENCE);
   assert.equal(exp.status, 200);
   let pub = await prov.post(`/api/provider/me/experiences/${exp.data.id}/publish`);
-  assert.equal(pub.status, 409, 'bloqueado con requisitos pendientes');
+  assert.equal(pub.status, 200, 'cualquier vendedor publica sin documentos');
+  assert.ok((await t.client().get('/api/experiences?q=prueba')).data.items.some((e) => e.id === exp.data.id), 'aparece de inmediato');
+  assert.equal((await prov.get('/api/provider/me')).data.trust.level, 'registered');
 
   for (const code of blocking) assert.equal((await submitEvidence(prov, rm, code)).status, 200, code);
   rm = await roadmap(prov);
@@ -52,7 +54,9 @@ test('flujo completo: registro → diagnóstico → evidencia → revisión → 
   rm = await roadmap(prov);
   await approveAll(reviewer, rm, blocking);
   rm = await roadmap(prov);
-  assert.equal(rm.status, 'eligible');
+  assert.equal(rm.status, 'published');
+  const lvl = (await prov.get('/api/provider/me')).data.trust;
+  assert.ok(['verified', 'on_the_way', 'formalized'].includes(lvl.level), `nivel ${lvl.level}`);
   assert.equal(itemByCode(rm, 'GEN-IDENT').evidence.length, 2, 'historial de versiones');
   assert.equal(itemByCode(rm, 'GEN-IDENT').reviews.length, 2, 'historial de revisiones');
 
@@ -112,7 +116,10 @@ test('un turista no puede ver documentos privados de un prestador', async () => 
   // El almacenamiento privado no se sirve como estático y el perfil no es público
   assert.equal((await t.client().get('/storage/private/x')).status, 404);
   const pid = (await t.db.get("SELECT id FROM provider_profiles WHERE business_name = 'Prestador de prueba' ORDER BY id DESC")).id;
-  assert.equal((await t.client().get(`/api/providers/${pid}`)).status, 404);
+  // El perfil público existe (todo vendedor aparece), pero nunca expone evidencias
+  const pub = await t.client().get(`/api/providers/${pid}`);
+  assert.equal(pub.status, 200);
+  assert.doesNotMatch(JSON.stringify(pub.data), /sha256|stored_name|evidence|declaration/i);
   // Auditoría de acceso
   assert.ok((await t.db.get("SELECT COUNT(*) n FROM audit_logs WHERE action = 'evidence.accessed'")).n >= 1);
 });
@@ -147,37 +154,53 @@ test('un editor no puede cambiar estados de cumplimiento ni reglas', async () =>
   assert.equal((await reviewer.post('/api/admin/rules/GEN-IDENT/versions', { reason: 'Intento indebido de cambio', changes: { level: 'recommended' } })).status, 403);
 });
 
-test('requisito no aplicable no bloquea: artesanía publica solo con requisitos generales', async () => {
+test('lo que no aplica no cuenta: artesanía llega a "En camino" solo con requisitos generales', async () => {
   const prov = await newProvider(t, { email: 'artesano@test.local', activities: ['artesania'], answers: { operates_as_business: 'no', has_rnt: 'no' }, name: 'Taller Artesano' });
   let rm = await roadmap(prov);
   const blocking = rm.steps.filter((s) => s.blocking).map((s) => s.code).sort();
   assert.deepEqual(blocking, ['GEN-IDENT', 'GEN-TRANSPARENCIA']);
+  // Publica antes de tener un solo documento
+  const e = await prov.post('/api/provider/me/experiences', { ...EXPERIENCE, category_code: 'artesania', title: 'Taller de tejido' });
+  assert.equal((await prov.post(`/api/provider/me/experiences/${e.data.id}/publish`)).status, 200);
   for (const code of blocking) await submitEvidence(prov, rm, code);
   rm = await roadmap(prov);
   await approveAll(await t.login('revisor@demo.local'), rm, blocking);
-  const e = await prov.post('/api/provider/me/experiences', { ...EXPERIENCE, category_code: 'artesania', title: 'Taller de tejido' });
-  assert.equal((await prov.post(`/api/provider/me/experiences/${e.data.id}/publish`)).status, 200);
-  // Pero no puede publicar en una categoría que requiere otra actividad
+  const trust = (await prov.get('/api/provider/me')).data.trust;
+  assert.equal(trust.level, 'on_the_way');
+  assert.equal(trust.gateOk, true, 'cumple lo obligatorio de su actividad');
+  assert.ok(trust.score < 75, 'pero le falta puntaje para ser Formalizado');
+  // Tampoco hay restricción por categoría
   const e2 = await prov.post('/api/provider/me/experiences', { ...EXPERIENCE, category_code: 'nautica', title: 'Paseo en lancha' });
-  assert.equal((await prov.post(`/api/provider/me/experiences/${e2.data.id}/publish`)).status, 409);
+  assert.equal((await prov.post(`/api/provider/me/experiences/${e2.data.id}/publish`)).status, 200);
 });
 
-test('requisito vencido suspende la publicación afectada', async () => {
+test('un documento vencido baja el nivel pero NO retira al vendedor del catálogo', async () => {
   const pid = (await t.db.get("SELECT id FROM provider_profiles WHERE business_name = 'Caminantes de Crespo (demo)'")).id;
+  assert.equal((await t.db.get('SELECT trust_level FROM provider_profiles WHERE id = ?', pid)).trust_level, 'formalized');
   const rule = (await t.db.get("SELECT id FROM requirement_rules WHERE code = 'GUIA-RNT'")).id;
-  (await t.db.run('UPDATE provider_compliance_items SET expires_at = ? WHERE provider_id = ? AND rule_id = ?', new Date(Date.now() - 1000).toISOString(), pid, rule));
+  await t.db.run('UPDATE provider_compliance_items SET expires_at = ? WHERE provider_id = ? AND rule_id = ?', new Date(Date.now() - 1000).toISOString(), pid, rule);
   const { recomputeProvider } = await import('../server/modules/requirements.js');
   await recomputeProvider(t.db, pid, null);
-  const exp = (await t.db.get('SELECT status, suspended_reason FROM experiences WHERE provider_id = ?', pid));
-  assert.equal(exp.status, 'suspended');
-  assert.match(exp.suspended_reason, /GUIA-RNT/);
-  assert.equal((await t.db.get('SELECT status FROM provider_profiles WHERE id = ?', pid)).status, 'suspended');
-  const search = await t.client().get('/api/experiences?zone=Crespo');
-  assert.equal(search.data.items.length, 0);
-  assert.equal((await t.client().get(`/api/providers/${pid}`)).status, 404);
+  const exp = await t.db.get('SELECT status FROM experiences WHERE provider_id = ?', pid);
+  assert.equal(exp.status, 'published');
+  assert.notEqual((await t.db.get('SELECT trust_level FROM provider_profiles WHERE id = ?', pid)).trust_level, 'formalized');
+  assert.ok((await t.client().get('/api/experiences?zone=Crespo')).data.items.length > 0);
+  assert.equal((await t.client().get(`/api/providers/${pid}`)).status, 200);
 });
 
-test('un cambio de regla queda versionado, auditado y exige nueva revisión', async () => {
+test('la suspensión administrativa sí retira al vendedor del catálogo y del QR', async () => {
+  const admin = await t.login('admin@test.local', 'admin-password-123');
+  const p = await t.db.get("SELECT id, qr_token FROM provider_profiles WHERE business_name = 'Muros que Hablan Getsemaní (demo)'");
+  assert.equal((await admin.post(`/api/admin/providers/${p.id}/suspension`, { suspend: true, reason: 'Denuncia confirmada por la Secretaría.' })).status, 200);
+  assert.equal((await t.client().get('/api/experiences?zone=Getsemaní')).data.items.length, 0);
+  assert.equal((await t.client().get(`/api/providers/${p.id}`)).status, 404);
+  const v = await t.client().get(`/api/verify/${p.qr_token}`);
+  assert.equal(v.data.valid, false);
+  assert.equal((await admin.post(`/api/admin/providers/${p.id}/suspension`, { suspend: false, reason: 'Resuelto tras revisión de la denuncia.' })).status, 200);
+  assert.equal((await t.client().get(`/api/providers/${p.id}`)).status, 200);
+});
+
+test('un cambio de regla queda versionado, auditado y exige nueva revisión (el nivel baja, el catálogo no)', async () => {
   const admin = await t.login('admin@test.local', 'admin-password-123');
   const r = await admin.post('/api/admin/rules/GEN-TRANSPARENCIA/versions', { reason: 'Se agrega exigencia de detallar costos adicionales.', requires_rereview: true, changes: { description: 'Nueva descripción de la declaración de transparencia.' } });
   assert.equal(r.status, 200);
@@ -187,7 +210,8 @@ test('un cambio de regla queda versionado, auditado y exige nueva revisión', as
   assert.ok((await t.db.get("SELECT 1 FROM audit_logs WHERE action = 'rule.version_created' AND entity_id = 'GEN-TRANSPARENCIA'")));
   const approvedLeft = (await t.db.get("SELECT COUNT(*) n FROM provider_compliance_items i JOIN requirement_rules r ON r.id = i.rule_id WHERE r.code = 'GEN-TRANSPARENCIA' AND i.status = 'approved'")).n;
   assert.equal(approvedLeft, 0);
-  assert.equal((await t.client().get('/api/experiences')).data.items.length, 0, 'todo queda suspendido hasta nueva revisión');
+  assert.equal((await t.db.get("SELECT COUNT(*) n FROM provider_profiles WHERE trust_level = 'formalized'")).n, 0, 'nadie sigue Formalizado hasta la nueva revisión');
+  assert.ok((await t.client().get('/api/experiences')).data.items.length > 0, 'el catálogo no se vacía');
   // Historial inmutable
   await assert.rejects(() => t.db.run('UPDATE requirement_rule_versions SET name = ? WHERE version = 1', 'x'), /solo inserción/);
   await assert.rejects(() => t.db.run('DELETE FROM audit_logs'), /solo inserción/);

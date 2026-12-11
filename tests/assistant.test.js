@@ -37,8 +37,10 @@ test('sin resultados, el asistente lo dice en lugar de inventar', async () => {
 test('las herramientas no inventan: ids inexistentes devuelven error explícito', async () => {
   const r = await runTool(t.db, 'get_experience_details', { experience_id: 4242 }, { userId: null });
   assert.ok(r.result.error);
-  const p = await runTool(t.db, 'get_provider_public_profile', { provider_id: 6 }, { userId: null }); // prestador en correcciones
-  assert.ok(p.result.error, 'no expone perfiles no públicos');
+  await t.db.run('UPDATE provider_profiles SET manually_suspended = 1 WHERE id = 6');
+  const p = await runTool(t.db, 'get_provider_public_profile', { provider_id: 6 }, { userId: null });
+  assert.ok(p.result.error, 'no expone perfiles suspendidos');
+  assert.equal((await runTool(t.db, 'get_provider_public_profile', { provider_id: 8 }, { userId: null })).result.business_name, 'Coco frío de Don Luis (demo)', 'un vendedor sin documentos sí es público');
   const s = await runTool(t.db, 'search_experiences', { query: 'pescado' }, { userId: null });
   for (const e of s.result.experiences) {
     const db = (await t.db.get('SELECT price_amount, status FROM experiences WHERE id = ?', e.experience_id));

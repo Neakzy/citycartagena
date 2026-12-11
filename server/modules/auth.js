@@ -1,11 +1,22 @@
 // auth + users: registro, sesión, cambio de modo turista/prestador, consentimientos, derechos del titular.
 import { badRequest, HttpError, readJson } from '../lib/http.js';
 import { validate } from '../lib/validate.js';
-import { hashPassword, verifyPassword } from '../lib/security.js';
+import crypto from 'node:crypto';
+import { hashPassword, verifyPassword, sha256, safeEqual } from '../lib/security.js';
 import { createSession, destroySession, requireUser } from '../lib/auth.js';
 import { audit } from '../lib/audit.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Celular colombiano (10 dígitos que empiezan por 3, con o sin 57) o número internacional de 8–15 dígitos. */
+export function normalizePhone(input) {
+  const d = String(input || '').replace(/\D/g, '');
+  if (/^3\d{9}$/.test(d)) return `57${d}`;
+  if (/^57\d{10}$/.test(d)) return d;
+  if (/^[1-9]\d{7,14}$/.test(d)) return d;
+  return null;
+}
+const otpHash = (phone, code) => sha256(`${phone}:${code}`);
 
 function rate(ctx, name, limit, ms) {
   const r = ctx.rateLimit(`${name}:${ctx.ip}`, limit, ms);
@@ -70,6 +81,70 @@ export function register(router) {
     const roles = (await ctx.db.all('SELECT role FROM user_roles WHERE user_id = ?', u.id)).map((r) => r.role);
     await createSession(ctx, u.id, roles.includes('provider') && !roles.includes('tourist') ? 'provider' : 'tourist');
     await audit(ctx.db, u.id, 'user.login', 'user', u.id);
+    return { ok: true };
+  });
+
+  // ── Acceso por celular con código de un solo uso (sin correo ni contraseña) ──
+  router.post('/api/auth/otp/request', async (ctx) => {
+    rate(ctx, 'otp-ip', 15, 10 * 60_000);
+    const { phone: raw } = validate(await readJson(ctx.req), { phone: { type: 'string', required: true, max: 25 } });
+    const phone = normalizePhone(raw);
+    if (!phone) throw badRequest('Escribe tu celular con 10 dígitos (por ejemplo 3001234567).', { phone: 'Celular inválido.' });
+    rate(ctx, `otp-phone:${phone}`, 4, 10 * 60_000);
+    if (ctx.config.otpMode !== 'demo') throw new HttpError(501, 'El envío de códigos por WhatsApp o SMS aún no está configurado.');
+    const code = String(crypto.randomInt(100000, 1000000));
+    await ctx.db.run("UPDATE otp_codes SET consumed_at = ? WHERE phone = ? AND consumed_at IS NULL", new Date().toISOString(), phone);
+    await ctx.db.run('INSERT INTO otp_codes (phone, code_hash, expires_at) VALUES (?,?,?)', phone, otpHash(phone, code), new Date(Date.now() + 10 * 60_000).toISOString());
+    // Modo demo: no hay proveedor de mensajería; el código se devuelve para poder probar. Nunca en un modo real.
+    return { ok: true, demo_code: code, expires_in_minutes: 10 };
+  });
+
+  router.post('/api/auth/otp/verify', async (ctx) => {
+    rate(ctx, 'otp-verify', 30, 10 * 60_000);
+    const b = validate(await readJson(ctx.req), {
+      phone: { type: 'string', required: true, max: 25 },
+      code: { type: 'string', required: true, max: 10 },
+      intent: { type: 'enum', enum: ['vendor', 'tourist'], default: 'tourist' },
+      display_name: { type: 'string', min: 2, max: 80 },
+      accept_privacy: { type: 'bool', default: false },
+    });
+    const phone = normalizePhone(b.phone);
+    if (!phone) throw badRequest('Celular inválido.');
+    const otp = await ctx.db.get('SELECT * FROM otp_codes WHERE phone = ? AND consumed_at IS NULL ORDER BY id DESC LIMIT 1', phone);
+    if (!otp || new Date(otp.expires_at) < new Date()) throw new HttpError(400, 'El código venció. Pide uno nuevo.');
+    if (otp.attempts >= 5) throw new HttpError(429, 'Demasiados intentos con este código. Pide uno nuevo.');
+    if (!safeEqual(otp.code_hash, otpHash(phone, b.code.trim()))) {
+      await ctx.db.run('UPDATE otp_codes SET attempts = attempts + 1 WHERE id = ?', otp.id);
+      throw new HttpError(401, 'Código incorrecto.');
+    }
+    const vendor = b.intent === 'vendor';
+    let user = await ctx.db.get('SELECT id, disabled_at FROM users WHERE phone = ?', phone);
+    if (user?.disabled_at) throw new HttpError(403, 'Esta cuenta está deshabilitada.');
+    const roles = user ? (await ctx.db.all('SELECT role FROM user_roles WHERE user_id = ?', user.id)).map((r) => r.role) : [];
+    const needsName = !user;
+    const needsConsent = !user || (vendor && !roles.includes('provider'));
+    // Un código correcto no se consume hasta tener lo necesario para crear la cuenta
+    if ((needsName && !b.display_name) || (needsConsent && !b.accept_privacy)) return { ok: false, needs_profile: true, need_name: needsName, need_consent: needsConsent };
+    await ctx.db.run('UPDATE otp_codes SET consumed_at = ? WHERE id = ?', new Date().toISOString(), otp.id);
+    const ts = new Date().toISOString();
+    const userId = await ctx.db.tx(async (t) => {
+      let id = user?.id;
+      if (!id) {
+        id = Number((await t.run('INSERT INTO users (phone, phone_verified_at, display_name) VALUES (?,?,?) RETURNING id', phone, ts, b.display_name)).id);
+        await t.run("INSERT INTO user_roles (user_id, role) VALUES (?, 'tourist')", id);
+        await t.run("INSERT INTO consents (user_id, purpose, policy_version, granted) VALUES (?, 'account', ?, 1)", id, ctx.config.policyVersion);
+        await audit(t, id, 'user.registered', 'user', id, { via: 'phone', vendor });
+      } else {
+        await t.run('UPDATE users SET phone_verified_at = ? WHERE id = ?', ts, id);
+      }
+      if (vendor && !roles.includes('provider')) {
+        await t.run("INSERT INTO user_roles (user_id, role) VALUES (?, 'provider') ON CONFLICT DO NOTHING", id);
+        await t.run("INSERT INTO consents (user_id, purpose, policy_version, granted) VALUES (?, 'provider_formalization', ?, 1)", id, ctx.config.policyVersion);
+      }
+      return id;
+    });
+    await createSession(ctx, userId, vendor || roles.includes('provider') && !roles.includes('tourist') ? 'provider' : 'tourist');
+    await audit(ctx.db, userId, 'user.login', 'user', userId, { via: 'phone' });
     return { ok: true };
   });
 

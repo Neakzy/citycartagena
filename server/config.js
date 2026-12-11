@@ -34,6 +34,9 @@ export function loadConfig(overrides = {}) {
     databaseCaCert: env.DATABASE_CA_CERT_PATH ? fs.readFileSync(path.resolve(ROOT, env.DATABASE_CA_CERT_PATH), 'utf8') : '',
     pgliteDir: env.PGLITE_DIR === 'memory://' ? 'memory://' : path.resolve(ROOT, env.PGLITE_DIR || './data/pglite'),
     trustProxy: env.TRUST_PROXY === 'true',
+    publicBaseUrl: (env.PUBLIC_BASE_URL || '').replace(/\/$/, ''),
+    // Único modo implementado: 'demo' (el código se muestra en pantalla). Un proveedor de WhatsApp/SMS se conecta aquí.
+    otpMode: env.OTP_MODE || 'demo',
     publicDir: path.join(ROOT, 'public'),
     signingSecret,
     sessionTtlHours: Number(env.SESSION_TTL_HOURS || 12),
