@@ -104,7 +104,8 @@ export async function seedDemo(db, config) {
     await seedReference(t);
 
     const ids = {};
-    for (const a of DEMO_ACCOUNTS) ids[a.email] = await user(t, a.email, a.name, a.roles, DEMO_PASSWORD);
+    const demoPassword = process.env.DEMO_PASSWORD || DEMO_PASSWORD; // se lee aquí: .env ya está cargado
+    for (const a of DEMO_ACCOUNTS) ids[a.email] = await user(t, a.email, a.name, a.roles, demoPassword);
     const rnd = () => randomToken(16); // cuentas sin acceso público
     const owners = {
       manglar: await user(t, 'manglar@demo.invalid', 'Prestador demo (Manglar)', ['tourist', 'provider'], rnd()),
