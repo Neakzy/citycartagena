@@ -210,14 +210,22 @@ export function celebrate(origin = document.body) {
 export function startEffects(root) {
   document.documentElement.classList.add('js-fx');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const io = new IntersectionObserver((entries) => {
-    for (const en of entries) {
-      if (!en.isIntersecting) continue;
-      en.target.classList.add('in');
-      if (en.target.dataset.count !== undefined) countUp(en.target, reduce);
-      io.unobserve(en.target);
+  const pending = new Set();
+  // Revisa la posición al deslizar (no un "detector de entrada"): así, aunque un deslizamiento rápido se salte una tarjeta,
+  // todo lo que está a la vista o ya quedó por encima se revela y nada se queda invisible.
+  let queued = false;
+  const check = () => {
+    queued = false;
+    const limit = innerHeight * 0.94;
+    for (const el of pending) {
+      if (el.getBoundingClientRect().top < limit) {
+        pending.delete(el);
+        el.classList.add('in');
+        if (el.dataset.count !== undefined) countUp(el, reduce);
+      }
     }
-  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+  };
+  const later = () => { if (!queued) { queued = true; requestAnimationFrame(check); } };
   const scan = (node) => {
     if (node.nodeType !== 1) return;
     const list = node.matches?.('.reveal,[data-count]') ? [node] : [];
@@ -227,10 +235,14 @@ export function startEffects(root) {
       el.dataset.fx = '1';
       if (reduce) { el.classList.add('in'); if (el.dataset.count !== undefined) el.textContent = el.dataset.count; return; }
       el.style.setProperty('--i', String(i % 8));
-      io.observe(el);
+      pending.add(el);
     });
+    later();
   };
   scan(root);
+  setInterval(() => { if (pending.size) check(); }, 400); // respaldo: nada se queda invisible aunque el navegador retrase los eventos de scroll
+  addEventListener('scroll', later, { passive: true });
+  addEventListener('resize', later);
   new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach(scan))).observe(root, { childList: true, subtree: true });
 }
 

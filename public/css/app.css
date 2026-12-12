@@ -507,3 +507,7 @@ main a, main p, main li, main dd, main td { overflow-wrap: anywhere; }
 .grid > div { display: flex; flex-direction: column; }
 .grid > div > .exp-card { height: auto; flex: 0 0 auto; }
 .grid > div > .why { margin: 8px 6px 4px; }
+
+/* El nivel y el precio van encima de la foto: su contenedor debe ser la referencia de posición
+   (antes dependían de la animación de aparición y saltaban a otro sitio al terminar). */
+.exp-card, .xmedia { position: relative; }

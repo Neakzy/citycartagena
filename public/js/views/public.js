@@ -219,7 +219,7 @@ export async function explore(main) {
     </form></details>
     <p class="small muted" id="ranking-note">${res.ranking_explanation}</p>
     <p aria-live="polite"><strong>${res.items.length}</strong> ${res.items.length === 1 ? 'experiencia publicada' : 'experiencias publicadas'}</p>
-    ${res.items.length ? html`<div class="grid">${res.items.map((e) => html`<div>${experienceCard(e)}${e.ranking_reasons.length && (p.get('sort') || 'relevance') === 'relevance' ? html`<p class="why small">Por qué aparece aquí: ${e.ranking_reasons.join(' · ')}</p>` : ''}</div>`)}</div>`
+    ${res.items.length ? html`<div class="grid">${res.items.map((e) => html`<div>${experienceCard(e)}</div>`)}</div>`
       : html`<div class="card empty"><h2>No hay resultados con esos filtros</h2><p>Prueba otra zona o quita filtros. También puedes <a href="#/asistente">preguntarle al asistente</a>.</p></div>`}`);
   if (matchMedia('(max-width: 759px)').matches && [...p.keys()].length === 0) $('#filters-box').open = false;
   $('#filters').addEventListener('submit', (ev) => {
