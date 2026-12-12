@@ -1,6 +1,6 @@
 # Guion de demo (≈ 4 minutos dentro del pitch de 5)
 
-**Antes de empezar:** abre el enlace público en dos ventanas (normal e incógnito) para tener dos sesiones a la vez. Si el hosting estuvo inactivo, ábrelo unos minutos antes para despertarlo. Contraseña de todas las cuentas demo: `demo-cartagena`.
+**Antes de empezar:** abre el enlace público en dos ventanas (normal e incógnito) para tener dos sesiones a la vez. Si el hosting estuvo inactivo, ábrelo unos minutos antes para despertarlo. Cuentas y contraseña del despliegue público: ver el README (sección “Acceso para el jurado”). En local la contraseña es `demo-cartagena`.
 
 ## 0. El vendedor informal (60 s): el corazón de la propuesta
 1. En el celular (o con la ventana angosta): **Vender gratis** → escribe cualquier celular → el código de demostración aparece en pantalla → nombre y aceptar → **¿Qué vendes?** (Comida y bebidas) → barrio → precio (por ejemplo "Coco frío", 6000, por unidad) → **Publicar y aparecer**.
