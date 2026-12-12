@@ -1,5 +1,7 @@
 // Diccionario español → inglés (generado; editar con cuidado). Las claves son textos exactos de la interfaz.
 export const EN = {
+ "¡Código correcto!": "Correct code!",
+ "Solo falta saber cómo te llamamos.": "We just need to know your name.",
  "Tu código:": "Your code:",
  "Conecta a vendedores y prestadores locales de Cartagena con turistas, con información clara y sin intermediarios.": "It connects local vendors and providers in Cartagena with tourists, with clear information and no middlemen.",
  "Texto informativo; pendiente de revisión jurídica.": "Informational text; pending legal review.",

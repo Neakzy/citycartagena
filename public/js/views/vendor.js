@@ -68,7 +68,7 @@ const STEPS = {
     $('#f-phone').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const res = await submitting(ev.target, () => api.post('/api/auth/otp/request', formData(ev.target)));
-      if (res) { W.phone = formData(ev.target).phone; W.demoCode = res.demo_code || ''; W.need = null; W.step = 'code'; STEPS.code(main); }
+      if (res) { W.phone = formData(ev.target).phone; W.demoCode = res.demo_code || ''; W.code = ''; W.need = null; W.step = 'code'; STEPS.code(main); }
     });
   },
   code(main) {
@@ -76,9 +76,9 @@ const STEPS = {
       <form id="f-code" class="card auth-card big-form step-in" novalidate>
         ${steps(2)}
         <h1>Escribe tu código</h1>
-        ${W.demoCode ? '' : html`<p class="lead">Te lo enviamos por mensaje al celular que escribiste. Puede tardar unos segundos.</p>`}
+        ${W.need ? html`<p class="note"><strong>¡Código correcto!</strong> Solo falta saber cómo te llamamos.</p>` : W.demoCode ? '' : html`<p class="lead">Te lo enviamos por mensaje al celular que escribiste. Puede tardar unos segundos.</p>`}
         ${W.demoCode ? html`<p class="note"><strong>Tu código: ${W.demoCode}</strong></p>` : ''}
-        <div class="field"><label for="cd">Código de 6 números</label><input id="cd" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" value="${W.demoCode}" required></div>
+        <div class="field"><label for="cd">Código de 6 números</label><input id="cd" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" value="${W.code || W.demoCode}" required></div>
         ${W.need?.need_name ? html`<div class="field"><label for="nm">¿Cómo te llamamos?</label><input id="nm" name="display_name" autocomplete="name" minlength="2" maxlength="80" required></div>` : ''}
         ${W.need?.need_consent ? html`<label class="check"><input type="checkbox" name="accept_privacy" required> Acepto el <a href="#/privacidad" target="_blank">tratamiento de mis datos</a>. Mi foto y mi nombre del negocio serán públicos en mi carnet.</label>` : ''}
         <p class="form-error" hidden tabindex="-1"></p>
@@ -89,6 +89,7 @@ const STEPS = {
     $('#f-code').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const d = formData(ev.target);
+      W.code = String(d.code || '').trim();
       const res = await submitting(ev.target, () => api.post('/api/auth/otp/verify', { phone: W.phone, code: d.code, intent: 'vendor', display_name: d.display_name, accept_privacy: !!d.accept_privacy }));
       if (!res) return;
       if (res.needs_profile) { W.need = res; STEPS.code(main); return; }
