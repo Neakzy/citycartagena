@@ -4,7 +4,7 @@ import { validate } from '../lib/validate.js';
 import crypto from 'node:crypto';
 import { hashPassword, verifyPassword, sha256, safeEqual } from '../lib/security.js';
 import { createSession, destroySession, requireUser } from '../lib/auth.js';
-import { audit } from '../lib/audit.js';
+import { audit, log } from '../lib/audit.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -17,7 +17,7 @@ async function sendClickSend({ username, key, sender }, phone, code) {
     method: 'POST', body: JSON.stringify({ messages: [msg] }), signal: AbortSignal.timeout(10_000),
     headers: { Authorization: `Basic ${Buffer.from(`${username}:${key}`).toString('base64')}`, 'Content-Type': 'application/json', Accept: 'application/json' },
   });
-  if (!res.ok) throw new Error(`clicksend ${res.status}`);
+  if (!res.ok) throw new Error(`clicksend ${res.status}: ${(await res.text().catch(() => '')).slice(0, 200)}`);
   const j = await res.json().catch(() => ({}));
   const st = j?.data?.messages?.[0]?.status;
   if (j?.response_code !== 'SUCCESS' || (st && st !== 'SUCCESS')) throw new Error(`clicksend rechazó el mensaje (${st || j?.response_code})`);
@@ -31,7 +31,7 @@ async function sendInfobip({ key, baseUrl, sender }, phone, code) {
     method: 'POST', body: JSON.stringify({ messages: [msg] }), signal: AbortSignal.timeout(10_000),
     headers: { Authorization: `App ${key}`, 'Content-Type': 'application/json', Accept: 'application/json' },
   });
-  if (!res.ok) throw new Error(`infobip ${res.status}`);
+  if (!res.ok) throw new Error(`infobip ${res.status}: ${(await res.text().catch(() => '')).slice(0, 200)}`);
   const group = (await res.json().catch(() => ({})))?.messages?.[0]?.status?.groupId;
   if ([2, 4, 5].includes(group)) throw new Error(`infobip rechazó el mensaje (grupo ${group})`); // 2 no entregable, 4 expirado, 5 rechazado
 }
@@ -44,7 +44,7 @@ async function sendOtp({ sid, token, from }, phone, code) {
     method: 'POST', body, signal: AbortSignal.timeout(10_000),
     headers: { Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}`, 'Content-Type': 'application/x-www-form-urlencoded' },
   });
-  if (!res.ok) throw new Error(`twilio ${res.status}`);
+  if (!res.ok) throw new Error(`twilio ${res.status}: ${(await res.text().catch(() => '')).slice(0, 200)}`);
 }
 
 export function normalizePhone(input) {
@@ -140,6 +140,8 @@ export function register(router) {
     await ctx.db.run('INSERT INTO otp_codes (phone, code_hash, expires_at) VALUES (?,?,?)', phone, otpHash(phone, code), new Date(Date.now() + 10 * 60_000).toISOString());
     if (mode !== 'demo') {
       try { await (mode === 'clicksend' ? sendClickSend(cs, phone, code) : mode === 'infobip' ? sendInfobip(ib, phone, code) : sendOtp(ctx.config.twilio, phone, code)); } catch (e) {
+        // Queda en los registros del servidor (Render → Logs) el motivo que devolvió el proveedor. Nunca incluye claves ni el código.
+        log('warn', 'otp_send_failed', { provider: mode, phone_tail: phone.slice(-4), reason: String(e?.message || e).slice(0, 300) });
         await ctx.db.run('UPDATE otp_codes SET consumed_at = ? WHERE phone = ? AND consumed_at IS NULL', new Date().toISOString(), phone);
         throw new HttpError(502, 'No pudimos enviar el código. Revisa tu número e intenta de nuevo.');
       }
