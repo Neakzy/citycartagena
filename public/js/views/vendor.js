@@ -42,7 +42,7 @@ export function carnetCard(c) {
 }
 
 function steps(n) {
-  return html`<div class="progress-dots" aria-hidden="true">${[1, 2, 3, 4].map((i) => html`<i class="${i <= n ? 'on' : ''}"></i>`)}</div><p class="eyebrow">Paso ${n} de 4</p>`;
+  return html`<div class="progress-dots" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => html`<i class="${i <= n ? 'on' : ''}"></i>`)}</div><p class="eyebrow">Paso ${n} de 5</p>`;
 }
 
 // ───────────── Registro rápido ─────────────
@@ -76,10 +76,9 @@ const STEPS = {
       <form id="f-code" class="card auth-card big-form step-in" novalidate>
         ${steps(2)}
         <h1>Escribe tu código</h1>
-        ${W.need ? html`<p class="note"><strong>¡Código correcto!</strong> Solo falta saber cómo te llamamos.</p>` : W.demoCode ? '' : html`<p class="lead">Te lo enviamos por mensaje al celular que escribiste. Puede tardar unos segundos.</p>`}
+        ${W.demoCode ? '' : html`<p class="lead">Te lo enviamos por mensaje al celular que escribiste. Puede tardar unos segundos.</p>`}
         ${W.demoCode ? html`<p class="note"><strong>Tu código: ${W.demoCode}</strong></p>` : ''}
-        <div class="field"><label for="cd">Código de 6 números</label><input id="cd" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" value="${W.code || W.demoCode}" required></div>
-        ${W.need?.need_name ? html`<div class="field"><label for="nm">¿Cómo te llamamos?</label><input id="nm" name="display_name" autocomplete="name" minlength="2" maxlength="80" required></div>` : ''}
+        <div class="field"><label for="cd">Código de 6 números</label><input id="cd" class="otp-input" name="code" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" placeholder="······" value="${W.demoCode}" required></div>
         ${W.need?.need_consent ? html`<label class="check"><input type="checkbox" name="accept_privacy" required> Acepto el <a href="#/privacidad" target="_blank">tratamiento de mis datos</a>. Mi foto y mi nombre del negocio serán públicos en mi carnet.</label>` : ''}
         <p class="form-error" hidden tabindex="-1"></p>
         <button class="btn btn-big" type="submit">Continuar</button>
@@ -90,9 +89,32 @@ const STEPS = {
       ev.preventDefault();
       const d = formData(ev.target);
       W.code = String(d.code || '').trim();
-      const res = await submitting(ev.target, () => api.post('/api/auth/otp/verify', { phone: W.phone, code: d.code, intent: 'vendor', display_name: d.display_name, accept_privacy: !!d.accept_privacy }));
+      const res = await submitting(ev.target, () => api.post('/api/auth/otp/verify', { phone: W.phone, code: W.code, intent: 'vendor' }));
       if (!res) return;
-      if (res.needs_profile) { W.need = res; STEPS.code(main); return; }
+      if (res.needs_profile) { W.need = res; W.step = 'profile'; STEPS.profile(main); return; }
+      await refreshMe();
+      window.dispatchEvent(new Event('app:refresh-nav'));
+      if (state.me.provider) { go('#/prestador'); return; }
+      W.step = 'kind'; STEPS.kind(main);
+    });
+  },
+  // Paso nuevo solo para cuentas nuevas: el celular ya quedó verificado y falta el nombre y la aceptación de datos.
+  profile(main) {
+    render(main, html`
+      <form id="f-profile" class="card auth-card big-form step-in" novalidate>
+        ${steps(3)}
+        <h1>¡Bienvenido!</h1>
+        <p class="lead">Tu celular quedó verificado. Cuéntanos cómo te llamamos.</p>
+        <div class="field"><label for="nm">Tu nombre</label><input id="nm" name="display_name" autocomplete="name" minlength="2" maxlength="80" required autofocus></div>
+        <label class="check"><input type="checkbox" name="accept_privacy" required> Acepto el <a href="#/privacidad" target="_blank">tratamiento de mis datos</a>. Mi foto y mi nombre del negocio serán públicos en mi carnet.</label>
+        <p class="form-error" hidden tabindex="-1"></p>
+        <button class="btn btn-big" type="submit">Continuar</button>
+      </form>`);
+    $('#f-profile').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const d = formData(ev.target);
+      const res = await submitting(ev.target, () => api.post('/api/auth/otp/verify', { phone: W.phone, code: W.code, intent: 'vendor', display_name: d.display_name, accept_privacy: !!d.accept_privacy }));
+      if (!res) return;
       await refreshMe();
       window.dispatchEvent(new Event('app:refresh-nav'));
       if (state.me.provider) { go('#/prestador'); return; }
@@ -103,7 +125,7 @@ const STEPS = {
     const cat = await getCatalog();
     render(main, html`
       <form id="f-kind" class="card auth-card big-form step-in" novalidate>
-        ${steps(3)}
+        ${steps(4)}
         <h1>¿Qué vendes?</h1>
         <fieldset class="field kinds"><legend class="sr-only">Tipo de venta</legend>
           ${cat.vendor_kinds.map((k) => html`<label class="kind"><input type="radio" name="kind" value="${k.code}" ${W.kind === k.code ? raw('checked') : ''} required><span class="kind-icon" aria-hidden="true">${icon(k.icon, 28)}</span><span>${k.label}</span></label>`)}
@@ -129,7 +151,7 @@ const STEPS = {
     const kind = cat.vendor_kinds.find((k) => k.code === W.kind);
     render(main, html`
       <form id="f-offer" class="card auth-card big-form step-in" novalidate>
-        ${steps(4)}
+        ${steps(5)}
         <h1>Pon tu primer precio</h1>
         <p class="lead">El turista ve tu precio antes de comprar. Eso da confianza y evita cobros abusivos. Puedes agregar más después.</p>
         <div class="field"><label for="ot">¿Qué vendes?</label><input id="ot" name="title" maxlength="100" placeholder="${kind ? kind.example : 'Ej.: Coco frío'}" required></div>

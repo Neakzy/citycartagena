@@ -1,5 +1,8 @@
 // Diccionario español → inglés (generado; editar con cuidado). Las claves son textos exactos de la interfaz.
 export const EN = {
+ "¡Bienvenido!": "Welcome!",
+ "Tu celular quedó verificado. Cuéntanos cómo te llamamos.": "Your phone is verified. Tell us your name.",
+ "Tu nombre": "Your name",
  "¡Código correcto!": "Correct code!",
  "Solo falta saber cómo te llamamos.": "We just need to know your name.",
  "Tu código:": "Your code:",

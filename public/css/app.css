@@ -472,3 +472,7 @@ body[data-route="bienvenida"] main.wrap { padding: 0; max-width: none; min-heigh
 /* Casillas con texto y enlaces: el texto fluye en línea, sin apilarse */
 .check { display: block; position: relative; padding-left: 32px; }
 .check input { position: absolute; left: 0; top: 4px; width: 22px; height: 22px; margin: 0; }
+
+/* Casilla del código de acceso */
+.otp-input { text-align: center; font-size: 1.9rem; font-weight: 700; letter-spacing: .5em; padding-left: .5em; min-height: 64px; }
+.otp-input::placeholder { letter-spacing: .4em; color: #c9bfa9; }
