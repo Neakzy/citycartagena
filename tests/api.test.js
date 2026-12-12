@@ -302,3 +302,18 @@ test('validaciones, sesión, CSRF, archivos y estados inconsistentes', async () 
   assert.equal((await t.client().get('/api/experiences/99999')).status, 404);
   assert.equal((await t.client().get('/api/experiences/abc')).status, 400);
 });
+
+test('el administrador elimina experiencias: se borra la que no tiene historial y se archiva la que sí', async () => {
+  const admin = await t.login('admin@test.local', 'admin-password-123');
+  const free = await t.db.get('SELECT id FROM experiences e WHERE NOT EXISTS (SELECT 1 FROM contact_requests c WHERE c.experience_id = e.id) AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.experience_id = e.id) ORDER BY id LIMIT 1');
+  const used = await t.db.get('SELECT DISTINCT experience_id AS id FROM contact_requests ORDER BY experience_id LIMIT 1');
+  assert.equal((await t.client().post(`/api/admin/experiences/${free.id}/delete`, {})).status === 200, false, 'sin sesión no puede');
+  const r1 = await admin.post(`/api/admin/experiences/${free.id}/delete`, {});
+  assert.equal(r1.status, 200);
+  assert.equal(r1.data.archived, false);
+  assert.equal(await t.db.get('SELECT 1 FROM experiences WHERE id = ?', free.id), undefined);
+  const r2 = await admin.post(`/api/admin/experiences/${used.id}/delete`, {});
+  assert.equal(r2.status, 200);
+  assert.equal(r2.data.archived, true);
+  assert.equal((await t.db.get('SELECT status FROM experiences WHERE id = ?', used.id)).status, 'archived');
+});

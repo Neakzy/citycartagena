@@ -35,6 +35,30 @@ export const hours = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m 
 export const date = (iso) => (iso ? new Date(iso).toLocaleDateString(LOCALE(), { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 export const dateTime = (iso) => (iso ? new Date(iso).toLocaleString(LOCALE(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 
+/** Ventana de confirmación propia (los prompt()/confirm() del navegador a veces se bloquean). Devuelve el texto (si hay campo), true, o null si se cancela. */
+export function askDialog({ title, text = '', field = null, min = 0, ok = 'Confirmar', danger = false }) {
+  return new Promise((resolve) => {
+    const d = document.createElement('dialog');
+    d.className = 'ask-dialog';
+    d.innerHTML = String(html`<form method="dialog"><h2>${title}</h2>${text ? html`<p>${text}</p>` : ''}
+      ${field ? html`<label class="field"><span>${field}</span><textarea name="v" rows="3" maxlength="500" required></textarea></label><p class="small err" hidden></p>` : ''}
+      <div class="actions"><button type="button" class="btn btn-ghost" data-no>Cancelar</button><button class="btn${danger ? ' btn-danger' : ''}" value="ok">${ok}</button></div></form>`);
+    document.body.appendChild(d);
+    const done = (v) => { d.close(); d.remove(); resolve(v); };
+    d.querySelector('[data-no]').addEventListener('click', () => done(null));
+    d.addEventListener('cancel', (ev) => { ev.preventDefault(); done(null); });
+    d.querySelector('form').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      if (!field) return done(true);
+      const v = d.querySelector('textarea').value.trim();
+      if (v.length < min) { const e = d.querySelector('.err'); e.textContent = `Escribe al menos ${min} caracteres.`; e.hidden = false; return; }
+      done(v);
+    });
+    d.showModal();
+    d.querySelector('textarea')?.focus();
+  });
+}
+
 export function toast(message, kind = 'ok') {
   const el = document.createElement('div');
   el.className = `toast toast-${kind}`;

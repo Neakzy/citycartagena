@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { trustBadge } from './vendor.js';
 import { t } from '../i18n.js';
 import { html, raw, render, $, $$, toast, formData, submitting, badge, statusBadge, dateTime, date,
-  ITEM_STATUS, PROVIDER_STATUS, CLASSIFICATION, LEVEL, TRUST_LEVEL } from '../ui.js';
+  ITEM_STATUS, PROVIDER_STATUS, CLASSIFICATION, LEVEL, TRUST_LEVEL, askDialog } from '../ui.js';
 import { requireLogin, hasRole, getCatalog, go } from '../state.js';
 
 function guard(main, role) {
@@ -292,15 +292,20 @@ async function adminPublications(t) {
       <td><button class="btn btn-sm btn-ghost" data-prov="${p.id}" data-suspend="${p.manually_suspended ? '0' : '1'}">${p.manually_suspended ? 'Reactivar' : 'Suspender'}</button></td></tr>`)}</tbody></table>
     <h2>Experiencias</h2>
     <table class="table"><tbody>${exps.map((e) => html`<tr><td>${e.title}<br><span class="small muted">${e.business_name}</span></td><td>${e.status}${e.suspended_reason ? html`<p class="small">${e.suspended_reason}</p>` : ''}</td>
-      <td>${e.status === 'published' ? html`<button class="btn btn-sm btn-ghost" data-exp="${e.id}">Suspender</button>` : ''}</td></tr>`)}</tbody></table>`);
+      <td>${e.status === 'published' ? html`<button class="btn btn-sm btn-ghost" data-exp="${e.id}">Suspender</button> ` : ''}${e.status !== 'archived' ? html`<button class="btn btn-sm btn-ghost" data-del="${e.id}">Eliminar</button>` : ''}</td></tr>`)}</tbody></table>`);
   $$('[data-prov]', t).forEach((b) => b.addEventListener('click', async () => {
-    const reason = prompt(t('Motivo (mínimo 10 caracteres):'));
+    const suspending = b.dataset.suspend === '1';
+    const reason = await askDialog({ title: suspending ? 'Suspender prestador' : 'Reactivar prestador', field: 'Motivo (mínimo 10 caracteres)', min: 10, ok: suspending ? 'Suspender' : 'Reactivar', danger: suspending });
     if (!reason) return;
     try { await api.post(`/api/admin/providers/${b.dataset.prov}/suspension`, { suspend: b.dataset.suspend === '1', reason }); toast('Actualizado.'); adminPublications(t); } catch (e) { toast(e.message, 'error'); }
   }));
   $$('[data-exp]', t).forEach((b) => b.addEventListener('click', async () => {
-    const reason = prompt(t('Motivo de la suspensión (mínimo 10 caracteres):'));
+    const reason = await askDialog({ title: 'Suspender experiencia', field: 'Motivo de la suspensión (mínimo 10 caracteres)', min: 10, ok: 'Suspender', danger: true });
     if (!reason) return;
     try { await api.post(`/api/admin/experiences/${b.dataset.exp}/suspend`, { reason }); toast('Experiencia suspendida.'); adminPublications(t); } catch (e) { toast(e.message, 'error'); }
+  }));
+  $$('[data-del]', t).forEach((b) => b.addEventListener('click', async () => {
+    if (!(await askDialog({ title: 'Eliminar experiencia', text: 'El vendedor no podrá recuperarla. Si ya tiene solicitudes o reseñas, se archiva para conservar el historial.', ok: 'Eliminar', danger: true }))) return;
+    try { await api.post(`/api/admin/experiences/${b.dataset.del}/delete`, {}); toast('Experiencia eliminada.'); adminPublications(t); } catch (e) { toast(e.message, 'error'); }
   }));
 }

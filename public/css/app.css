@@ -511,3 +511,11 @@ main a, main p, main li, main dd, main td { overflow-wrap: anywhere; }
 /* El nivel y el precio van encima de la foto: su contenedor debe ser la referencia de posición
    (antes dependían de la animación de aparición y saltaban a otro sitio al terminar). */
 .exp-card, .xmedia { position: relative; }
+
+/* Ventana de confirmación propia (admin) */
+.ask-dialog { border: 0; border-radius: 18px; padding: 22px; width: min(92vw, 420px); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.ask-dialog::backdrop { background: rgba(10,20,30,.55); }
+.ask-dialog h2 { margin: 0 0 8px; font-size: 1.2rem; }
+.ask-dialog textarea { width: 100%; box-sizing: border-box; }
+.ask-dialog .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+.ask-dialog .btn-danger { background: #b3261e; color: #fff; }

@@ -194,6 +194,23 @@ export function register(router) {
     return { ok: true };
   });
 
+  // Eliminar una experiencia. Si ya tiene solicitudes o reseñas se archiva (se conserva el historial); si no, se borra.
+  router.post('/api/admin/experiences/:id/delete', async (ctx) => {
+    const admin = requireRole(ctx, 'admin');
+    const e = (await ctx.db.get('SELECT e.*, p.user_id FROM experiences e JOIN provider_profiles p ON p.id = e.provider_id WHERE e.id = ?', intParam(ctx.params.id)));
+    if (!e) throw notFound();
+    const used = (await ctx.db.get('SELECT (SELECT COUNT(*) FROM contact_requests WHERE experience_id = ?) + (SELECT COUNT(*) FROM reviews WHERE experience_id = ?) AS n', e.id, e.id));
+    const archived = Number(used.n) > 0;
+    await ctx.db.tx(async (t) => {
+      if (archived) (await t.run("UPDATE experiences SET status = 'archived', suspended_reason = ?, updated_at = ? WHERE id = ?", 'Suspendida por administración: eliminada por administración.', now(), e.id));
+      else (await t.run('DELETE FROM experiences WHERE id = ?', e.id));
+      await audit(t, admin.id, 'experience.deleted', 'experience', e.id, { title: e.title, archived });
+      await notify(t, e.user_id, `Tu experiencia "${e.title}" fue eliminada por administración.`, '#/prestador/experiencias');
+      await recomputeProvider(t, e.provider_id, admin.id);
+    });
+    return { ok: true, archived };
+  });
+
   router.get('/api/admin/providers', async (ctx) => {
     requireRole(ctx, 'admin');
     return { items: (await ctx.db.all('SELECT id, business_name, zone, status, manually_suspended, suspended_reason, is_demo FROM provider_profiles ORDER BY id')) };
