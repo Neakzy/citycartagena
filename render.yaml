@@ -21,9 +21,15 @@ services:
         generateValue: true
       - key: DATABASE_URL
         sync: false
-      # Códigos de acceso por celular. Proveedor: infobip (por defecto) o twilio.
+      # Códigos de acceso por celular. Proveedor: infobip (por defecto), clicksend o twilio.
       - key: OTP_MODE
         value: infobip
+      - key: CLICKSEND_USERNAME
+        sync: false
+      - key: CLICKSEND_API_KEY
+        sync: false
+      - key: CLICKSEND_SENDER
+        sync: false
       - key: INFOBIP_API_KEY
         sync: false
       - key: INFOBIP_BASE_URL

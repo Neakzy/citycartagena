@@ -100,7 +100,8 @@ Las tablas tienen RLS activo y los permisos de `anon` y `authenticated` revocado
 | `SESSION_TTL_HOURS` | Duración de sesión | `12` |
 | `TRUST_PROXY` | `true` detrás de un proxy (usa `X-Forwarded-For` para rate limiting) | `false` |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Crea una cuenta admin (contraseña ≥ 12 caracteres). Sin ellas no hay admin | — |
-| `OTP_MODE` | Acceso por celular: `infobip` o `twilio` envían el código por SMS/WhatsApp; `demo` lo muestra en pantalla (solo desarrollo: en producción se rechaza salvo `ALLOW_DEMO_OTP=true`) | `infobip` en producción, `demo` en desarrollo |
+| `OTP_MODE` | Acceso por celular: `clicksend`, `infobip` o `twilio` envían el código por SMS/WhatsApp; `demo` lo muestra en pantalla (solo desarrollo: en producción se rechaza salvo `ALLOW_DEMO_OTP=true`) | `infobip` en producción, `demo` en desarrollo |
+| `CLICKSEND_USERNAME`, `CLICKSEND_API_KEY`, `CLICKSEND_SENDER` | Credenciales de ClickSend (usuario y API key) y remitente opcional | — |
 | `INFOBIP_API_KEY`, `INFOBIP_BASE_URL`, `INFOBIP_SENDER` | Credenciales de Infobip, dominio de la cuenta (`xxxxx.api.infobip.com`) y remitente opcional | — |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Credenciales de Twilio y remitente (`+1…` para SMS o `whatsapp:+1…`) | — |
 | `SEED_DEMO` | Carga datos ficticios en una base vacía | `false` en producción, `true` en desarrollo |

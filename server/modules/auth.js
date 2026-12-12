@@ -9,6 +9,20 @@ import { audit } from '../lib/audit.js';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Celular colombiano (10 dígitos que empiezan por 3, con o sin 57) o número internacional de 8–15 dígitos. */
+/** Envía el código por SMS con ClickSend (API REST v3, autenticación básica usuario + API key). */
+async function sendClickSend({ username, key, sender }, phone, code) {
+  const msg = { to: `+${phone}`, body: `CityCartagena: tu código es ${code}. Vence en 10 minutos. No lo compartas.` };
+  if (sender) msg.from = sender;
+  const res = await fetch('https://rest.clicksend.com/v3/sms/send', {
+    method: 'POST', body: JSON.stringify({ messages: [msg] }), signal: AbortSignal.timeout(10_000),
+    headers: { Authorization: `Basic ${Buffer.from(`${username}:${key}`).toString('base64')}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+  });
+  if (!res.ok) throw new Error(`clicksend ${res.status}`);
+  const j = await res.json().catch(() => ({}));
+  const st = j?.data?.messages?.[0]?.status;
+  if (j?.response_code !== 'SUCCESS' || (st && st !== 'SUCCESS')) throw new Error(`clicksend rechazó el mensaje (${st || j?.response_code})`);
+}
+
 /** Envía el código por SMS con Infobip (API REST, sin SDK). `baseUrl` es el dominio de tu cuenta, p. ej. xxxxx.api.infobip.com. */
 async function sendInfobip({ key, baseUrl, sender }, phone, code) {
   const msg = { destinations: [{ to: phone }], text: `CityCartagena: tu código es ${code}. Vence en 10 minutos. No lo compartas.` };
@@ -116,15 +130,16 @@ export function register(router) {
     if (!phone) throw badRequest('Escribe tu celular con 10 dígitos (por ejemplo 3001234567).', { phone: 'Celular inválido.' });
     rate(ctx, `otp-phone:${phone}`, 4, 10 * 60_000);
     const mode = ctx.config.otpMode;
-    if (!['demo', 'twilio', 'infobip'].includes(mode)) throw new HttpError(501, 'El envío de códigos aún no está configurado.');
+    if (!['demo', 'twilio', 'infobip', 'clicksend'].includes(mode)) throw new HttpError(501, 'El envío de códigos aún no está configurado.');
     const ib = ctx.config.infobip;
-    const configured = mode === 'infobip' ? !!(ib.key && ib.baseUrl) : mode === 'twilio' ? !!(ctx.config.twilio.sid && ctx.config.twilio.token && ctx.config.twilio.from) : true;
+    const cs = ctx.config.clicksend;
+    const configured = mode === 'clicksend' ? !!(cs.username && cs.key) : mode === 'infobip' ? !!(ib.key && ib.baseUrl) : mode === 'twilio' ? !!(ctx.config.twilio.sid && ctx.config.twilio.token && ctx.config.twilio.from) : true;
     if (!configured) throw new HttpError(503, 'El envío de códigos no está disponible en este momento. Intenta más tarde.');
     const code = String(crypto.randomInt(100000, 1000000));
     await ctx.db.run("UPDATE otp_codes SET consumed_at = ? WHERE phone = ? AND consumed_at IS NULL", new Date().toISOString(), phone);
     await ctx.db.run('INSERT INTO otp_codes (phone, code_hash, expires_at) VALUES (?,?,?)', phone, otpHash(phone, code), new Date(Date.now() + 10 * 60_000).toISOString());
     if (mode !== 'demo') {
-      try { await (mode === 'infobip' ? sendInfobip(ib, phone, code) : sendOtp(ctx.config.twilio, phone, code)); } catch (e) {
+      try { await (mode === 'clicksend' ? sendClickSend(cs, phone, code) : mode === 'infobip' ? sendInfobip(ib, phone, code) : sendOtp(ctx.config.twilio, phone, code)); } catch (e) {
         await ctx.db.run('UPDATE otp_codes SET consumed_at = ? WHERE phone = ? AND consumed_at IS NULL', new Date().toISOString(), phone);
         throw new HttpError(502, 'No pudimos enviar el código. Revisa tu número e intenta de nuevo.');
       }

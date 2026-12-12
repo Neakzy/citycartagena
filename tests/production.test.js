@@ -87,3 +87,32 @@ test('modo infobip: sin credenciales responde 503; con ellas envía el SMS y no 
     assert.equal(bad.status, 502);
   } finally { globalThis.fetch = realFetch; await t.close(); }
 });
+
+test('modo clicksend: sin credenciales 503; con ellas envía el SMS con autenticación básica y no expone el código', async () => {
+  const sin = await startApp({ otpMode: 'clicksend', clicksend: { username: '', key: '', sender: '' } });
+  try {
+    const r = await sin.client().post('/api/auth/otp/request', { phone: '3001112233' });
+    assert.equal(r.status, 503);
+    assert.equal(r.data.demo_code, undefined);
+  } finally { await sin.close(); }
+
+  const t = await startApp({ otpMode: 'clicksend', clicksend: { username: 'u@test.local', key: 'k-test', sender: '' } });
+  const realFetch = globalThis.fetch;
+  const calls = [];
+  const ok = { response_code: 'SUCCESS', data: { messages: [{ status: 'SUCCESS' }] } };
+  globalThis.fetch = async (url, opts) => {
+    if (String(url).startsWith('https://rest.clicksend.com/')) { calls.push({ url: String(url), opts }); return new Response(JSON.stringify(ok), { status: 200 }); }
+    return realFetch(url, opts);
+  };
+  try {
+    const r = await t.client().post('/api/auth/otp/request', { phone: '3001112233' });
+    assert.equal(r.status, 200);
+    assert.equal(r.data.demo_code, undefined);
+    assert.equal(calls[0].url, 'https://rest.clicksend.com/v3/sms/send');
+    assert.equal(calls[0].opts.headers.Authorization, `Basic ${Buffer.from('u@test.local:k-test').toString('base64')}`);
+    assert.equal(JSON.parse(calls[0].opts.body).messages[0].to, '+573001112233');
+    // rechazo del proveedor → error claro para el vendedor
+    globalThis.fetch = async (url, opts) => (String(url).startsWith('https://rest.clicksend.com/') ? new Response(JSON.stringify({ response_code: 'SUCCESS', data: { messages: [{ status: 'INVALID_SENDER_ID' }] } }), { status: 200 }) : realFetch(url, opts));
+    assert.equal((await t.client().post('/api/auth/otp/request', { phone: '3001112244' })).status, 502);
+  } finally { globalThis.fetch = realFetch; await t.close(); }
+});
