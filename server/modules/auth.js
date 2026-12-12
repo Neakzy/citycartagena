@@ -9,6 +9,19 @@ import { audit } from '../lib/audit.js';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Celular colombiano (10 dígitos que empiezan por 3, con o sin 57) o número internacional de 8–15 dígitos. */
+/** Envía el código por SMS con Infobip (API REST, sin SDK). `baseUrl` es el dominio de tu cuenta, p. ej. xxxxx.api.infobip.com. */
+async function sendInfobip({ key, baseUrl, sender }, phone, code) {
+  const msg = { destinations: [{ to: phone }], text: `CityCartagena: tu código es ${code}. Vence en 10 minutos. No lo compartas.` };
+  if (sender) msg.from = sender;
+  const res = await fetch(`https://${baseUrl}/sms/2/text/advanced`, {
+    method: 'POST', body: JSON.stringify({ messages: [msg] }), signal: AbortSignal.timeout(10_000),
+    headers: { Authorization: `App ${key}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+  });
+  if (!res.ok) throw new Error(`infobip ${res.status}`);
+  const group = (await res.json().catch(() => ({})))?.messages?.[0]?.status?.groupId;
+  if ([2, 4, 5].includes(group)) throw new Error(`infobip rechazó el mensaje (grupo ${group})`); // 2 no entregable, 4 expirado, 5 rechazado
+}
+
 /** Envía el código por SMS o WhatsApp con Twilio (API REST, sin SDK). `from` puede ser un número o `whatsapp:+14155238886`. */
 async function sendOtp({ sid, token, from }, phone, code) {
   const wa = from.startsWith('whatsapp:');
@@ -103,13 +116,15 @@ export function register(router) {
     if (!phone) throw badRequest('Escribe tu celular con 10 dígitos (por ejemplo 3001234567).', { phone: 'Celular inválido.' });
     rate(ctx, `otp-phone:${phone}`, 4, 10 * 60_000);
     const mode = ctx.config.otpMode;
-    if (mode !== 'demo' && mode !== 'twilio') throw new HttpError(501, 'El envío de códigos aún no está configurado.');
-    if (mode === 'twilio' && !(ctx.config.twilio.sid && ctx.config.twilio.token && ctx.config.twilio.from)) throw new HttpError(503, 'El envío de códigos no está disponible en este momento. Intenta más tarde.');
+    if (!['demo', 'twilio', 'infobip'].includes(mode)) throw new HttpError(501, 'El envío de códigos aún no está configurado.');
+    const ib = ctx.config.infobip;
+    const configured = mode === 'infobip' ? !!(ib.key && ib.baseUrl) : mode === 'twilio' ? !!(ctx.config.twilio.sid && ctx.config.twilio.token && ctx.config.twilio.from) : true;
+    if (!configured) throw new HttpError(503, 'El envío de códigos no está disponible en este momento. Intenta más tarde.');
     const code = String(crypto.randomInt(100000, 1000000));
     await ctx.db.run("UPDATE otp_codes SET consumed_at = ? WHERE phone = ? AND consumed_at IS NULL", new Date().toISOString(), phone);
     await ctx.db.run('INSERT INTO otp_codes (phone, code_hash, expires_at) VALUES (?,?,?)', phone, otpHash(phone, code), new Date(Date.now() + 10 * 60_000).toISOString());
-    if (mode === 'twilio') {
-      try { await sendOtp(ctx.config.twilio, phone, code); } catch (e) {
+    if (mode !== 'demo') {
+      try { await (mode === 'infobip' ? sendInfobip(ib, phone, code) : sendOtp(ctx.config.twilio, phone, code)); } catch (e) {
         await ctx.db.run('UPDATE otp_codes SET consumed_at = ? WHERE phone = ? AND consumed_at IS NULL', new Date().toISOString(), phone);
         throw new HttpError(502, 'No pudimos enviar el código. Revisa tu número e intenta de nuevo.');
       }

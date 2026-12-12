@@ -57,3 +57,33 @@ test('una base de producción solo trae datos de referencia: ni usuarios ni ofer
   assert.equal((await db.get('SELECT COUNT(*) AS n FROM experiences')).n, 0);
   await db.close();
 });
+
+test('modo infobip: sin credenciales responde 503; con ellas envía el SMS y no expone el código', async () => {
+  const sin = await startApp({ otpMode: 'infobip', infobip: { key: '', baseUrl: '', sender: '' } });
+  try {
+    const r = await sin.client().post('/api/auth/otp/request', { phone: '3001112233' });
+    assert.equal(r.status, 503);
+    assert.equal(r.data.demo_code, undefined);
+  } finally { await sin.close(); }
+
+  const t = await startApp({ otpMode: 'infobip', infobip: { key: 'k-test', baseUrl: 'abc123.api.infobip.com', sender: '' } });
+  const realFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, opts) => {
+    if (String(url).includes('api.infobip.com')) { calls.push({ url: String(url), opts }); return new Response(JSON.stringify({ messages: [{ status: { groupId: 1 } }] }), { status: 200 }); }
+    return realFetch(url, opts);
+  };
+  try {
+    const r = await t.client().post('/api/auth/otp/request', { phone: '3001112233' });
+    assert.equal(r.status, 200);
+    assert.equal(r.data.demo_code, undefined);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, 'https://abc123.api.infobip.com/sms/2/text/advanced');
+    assert.equal(calls[0].opts.headers.Authorization, 'App k-test');
+    assert.equal(JSON.parse(calls[0].opts.body).messages[0].destinations[0].to, '573001112233');
+    // si Infobip rechaza el mensaje, el vendedor recibe un error claro (502) y el código se invalida
+    globalThis.fetch = async (url, opts) => (String(url).includes('api.infobip.com') ? new Response(JSON.stringify({ messages: [{ status: { groupId: 5 } }] }), { status: 200 }) : realFetch(url, opts));
+    const bad = await t.client().post('/api/auth/otp/request', { phone: '3001112244' });
+    assert.equal(bad.status, 502);
+  } finally { globalThis.fetch = realFetch; await t.close(); }
+});

@@ -30,15 +30,22 @@ El servidor también aplica las migraciones pendientes al arrancar, así que en 
 
 **Pasar datos locales a Supabase:** los datos locales (PGlite) son de demostración, por eso no se copian. Si quieres contenido de ejemplo en la nube usa `SEED_DEMO=true` (paso 4). Para un traspaso real de datos entre dos bases Postgres usa `pg_dump --data-only --exclude-table=schema_migrations` y `psql`, después de migrar el destino.
 
-## 3. Códigos de acceso por celular (Twilio)
-Los vendedores entran con su celular y un código de 6 dígitos.
+## 3. Códigos de acceso por celular
+Los vendedores entran con su celular y un código de 6 dígitos. Proveedores soportados: **Infobip** (`OTP_MODE=infobip`, el de `render.yaml`) y **Twilio** (`OTP_MODE=twilio`).
+
+### Infobip (SMS)
+1. En el portal de Infobip, *Comenzar como Desarrollador → SMS* muestra la **Clave API** y la **URL base de API** (algo como `xxxxx.api.infobip.com`).
+2. En Render define `INFOBIP_API_KEY` (la clave), `INFOBIP_BASE_URL` (solo el dominio, sin `https://`) y, si tienes un remitente aprobado, `INFOBIP_SENDER`.
+3. Una cuenta de prueba de Infobip normalmente solo envía SMS al número con el que te registraste; para otros números hay que activar la cuenta (confirma las condiciones en Infobip).
+
+### Twilio (alternativa)
 1. Crea una cuenta en [twilio.com](https://www.twilio.com) y copia **Account SID** y **Auth Token**.
 2. Remitente (`TWILIO_FROM`):
    - SMS: un número de Twilio con capacidad SMS a Colombia, por ejemplo `+1415…`.
    - WhatsApp: `whatsapp:+14155238886` (sandbox para pruebas; para producción hace falta un remitente de WhatsApp Business aprobado).
 3. Con una cuenta de prueba de Twilio solo se puede enviar a números verificados.
 
-Si faltan las variables, `/api/auth/otp/request` responde 503 y el vendedor ve un aviso; el modo `demo` (código en pantalla) **se rechaza en producción**.
+Si faltan las variables del proveedor elegido, `/api/auth/otp/request` responde 503 y el vendedor ve un aviso; el modo `demo` (código en pantalla) **se rechaza en producción**.
 
 ## 4. Servidor en Render
 1. [render.com](https://render.com) → **New → Blueprint** → elige el repositorio. Render lee `render.yaml` (plan gratuito, health check `/api/health`).

@@ -21,8 +21,15 @@ services:
         generateValue: true
       - key: DATABASE_URL
         sync: false
+      # Códigos de acceso por celular. Proveedor: infobip (por defecto) o twilio.
       - key: OTP_MODE
-        value: twilio
+        value: infobip
+      - key: INFOBIP_API_KEY
+        sync: false
+      - key: INFOBIP_BASE_URL
+        sync: false
+      - key: INFOBIP_SENDER
+        sync: false
       - key: TWILIO_ACCOUNT_SID
         sync: false
       - key: TWILIO_AUTH_TOKEN
