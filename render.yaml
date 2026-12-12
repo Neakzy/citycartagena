@@ -4,7 +4,7 @@
 # Guía completa: docs/deployment.md
 services:
   - type: web
-    name: citycartagena
+    name: cartagenaconecta
     runtime: node
     plan: free
     buildCommand: npm ci --omit=dev

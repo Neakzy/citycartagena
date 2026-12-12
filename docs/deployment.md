@@ -66,7 +66,7 @@ Si faltan las variables del proveedor elegido, `/api/auth/otp/request` responde 
 
    Render genera solo `URL_SIGNING_SECRET` y `DEMO_PASSWORD`. `NODE_ENV=production`, `TRUST_PROXY=true` y `PUBLIC_BASE_URL` (vía `RENDER_EXTERNAL_URL`) ya están resueltos.
 3. `SEED_DEMO`: `true` carga, solo con la base vacía, vendedores y ofertas ficticias (rotuladas como dato de demostración) y cuentas demo protegidas por `DEMO_PASSWORD`. Para un lanzamiento con la base limpia, ponla en `false` **antes del primer arranque**.
-4. **Deploy**. Cuando el estado sea *Live*, abre la URL `https://citycartagena.onrender.com` (o la que asigne Render).
+4. **Deploy**. Cuando el estado sea *Live*, abre la URL `https://cartagenaconecta.onrender.com` (o la que asigne Render).
 
 > Plan gratuito de Render: el servicio se duerme tras ~15 min sin visitas y tarda ~30–60 s en despertar. Antes de una demostración ábrelo con anticipación o usa un monitor (por ejemplo UptimeRobot a `/api/health`).
 
