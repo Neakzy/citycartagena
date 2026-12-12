@@ -224,3 +224,20 @@ test('la foto de una oferta solo la sube su dueño, solo acepta imágenes y se v
   const list = await t.client().get('/api/experiences');
   assert.ok(list.data.items.find((e) => e.id === id).photo_url);
 });
+
+test('formas de pago: el vendedor las declara, se validan, se muestran y se pueden filtrar', async () => {
+  const c = await joinAsVendor('3009990003', 'Vendedor Pagos');
+  await c.post('/api/vendor/onboard', { kind: 'food', zone: 'Manga' });
+  const bad = await c.post('/api/provider/me/quick-offer', { title: 'Jugo de lulo', price_amount: 4000, payment_methods: 'cash,bitcoin' });
+  assert.equal(bad.status, 400, 'solo efectivo, transferencia y datáfono');
+  const ok = await c.post('/api/provider/me/quick-offer', { title: 'Jugo de lulo', price_amount: 4000, payment_methods: 'cash,card' });
+  assert.equal(ok.status, 200);
+  const sinDato = await c.post('/api/provider/me/quick-offer', { title: 'Agua fría', price_amount: 2000 });
+  const detail = await t.client().get(`/api/experiences/${ok.data.id}`);
+  assert.deepEqual(detail.data.experience.payment_methods, ['cash', 'card']);
+  const list = await t.client().get('/api/experiences?payment=card');
+  assert.ok(list.data.items.find((e) => e.id === ok.data.id));
+  assert.ok(!list.data.items.find((e) => e.id === sinDato.data.id), 'sin dato no aparece al filtrar por datáfono');
+  const none = await t.client().get(`/api/experiences/${sinDato.data.id}`);
+  assert.deepEqual(none.data.experience.payment_methods, [], 'vacío = a confirmar con el vendedor');
+});

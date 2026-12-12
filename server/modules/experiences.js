@@ -5,7 +5,7 @@ import { requireRole } from '../lib/auth.js';
 import { audit } from '../lib/audit.js';
 import { sha256 } from '../lib/security.js';
 import { now } from '../db.js';
-import { ZONES, CATEGORIES, TRADITIONAL_ZONES, VENDOR_KINDS, PRICE_UNITS } from './catalog.js';
+import { ZONES, CATEGORIES, TRADITIONAL_ZONES, VENDOR_KINDS, PRICE_UNITS, PAYMENT_CODES } from './catalog.js';
 import { recomputeProvider } from './requirements.js';
 import { getOwnProvider, publicProvider } from './providers.js';
 
@@ -30,7 +30,11 @@ const EXPERIENCE_SCHEMA = {
   max_group_size: { type: 'int', min: 1, max: 200 },
   languages: { type: 'string', max: 100, default: 'Español' },
   community_based: { type: 'bool', default: false },
+  payment_methods: { type: 'string', max: 40, pattern: /^(cash|transfer|card)(,(cash|transfer|card))*$/, patternMessage: 'Formas de pago no válidas.', default: '' },
 };
+
+/** 'cash,card' → ['cash', 'card'] (sin repetidos y solo códigos conocidos). */
+export const paymentList = (s) => [...new Set(String(s || '').split(',').filter((c) => PAYMENT_CODES.includes(c)))];
 const FIELDS = Object.keys(EXPERIENCE_SCHEMA);
 
 async function ownExperience(ctx, id) {
@@ -90,7 +94,8 @@ export async function searchExperiences(db, f = {}) {
     && (f.min_price == null || e.price_amount >= f.min_price)
     && (f.max_duration == null || e.duration_minutes <= f.max_duration)
     && (!f.community || e.community_based === 1)
-    && (f.min_rating == null || (e.review_avg ?? 0) >= f.min_rating))
+    && (f.min_rating == null || (e.review_avg ?? 0) >= f.min_rating)
+    && (!f.payment || paymentList(e.payment_methods).includes(f.payment)))
     .map((e) => ({ ...e, ...rankExperience(e, terms, day) }));
   if (terms.length) list = list.filter((e) => e.reasons.includes('Coincide con tu búsqueda'));
   const sorters = {
@@ -111,7 +116,7 @@ export function publicCard(e) {
     duration_minutes: e.duration_minutes, community_based: !!e.community_based,
     provider_id: e.provider_id, provider_name: e.business_name, trust_level: e.trust_level, is_demo: !!e.is_demo || !!e.provider_demo,
     rating: { average: e.review_avg ?? null, count: e.review_count ?? 0 },
-    ranking_reasons: e.reasons || [], published_at: e.published_at,
+    ranking_reasons: e.reasons || [], published_at: e.published_at, payment_methods: paymentList(e.payment_methods),
     photo_url: e.photo_v ? `/api/experiences/${e.id}/photo?v=${encodeURIComponent(e.photo_v)}` : null,
   };
 }
@@ -125,7 +130,7 @@ export async function experienceDetail(db, id) {
     FROM reviews r JOIN users u ON u.id = r.tourist_id WHERE r.experience_id = ? AND r.status = 'visible' ORDER BY r.id DESC`, id));
   const fields = Object.fromEntries(FIELDS.map((k) => [k, e[k]]));
   return {
-    id: e.id, ...fields, community_based: !!e.community_based, category_name: e.category_name,
+    id: e.id, ...fields, payment_methods: paymentList(e.payment_methods), community_based: !!e.community_based, category_name: e.category_name,
     price_unit_label: PRICE_UNITS[e.price_unit], is_demo: !!e.is_demo || !!p.is_demo, published_at: e.published_at, updated_at: e.updated_at,
     price_disclaimer: 'Precio informativo publicado por el prestador. Confírmalo directamente con él: la plataforma no cobra ni procesa pagos.',
     provider: await publicProvider(db, p),
@@ -143,6 +148,7 @@ export function register(router) {
       q: (q.get('q') || '').slice(0, 100), category: q.get('category') || '', zone: q.get('zone') || '',
       max_price: num('max_price'), min_price: num('min_price'), max_duration: num('max_duration'),
       community: q.get('community') === '1', verified: q.get('verified') === '1', min_rating: num('min_rating'), sort: q.get('sort') || 'relevance',
+      payment: PAYMENT_CODES.includes(q.get('payment')) ? q.get('payment') : '',
     };
     if (f.q) await ctx.track('search', { zone: f.zone || null });
     return {
@@ -204,6 +210,7 @@ export function register(router) {
       title: { type: 'string', required: true, min: 3, max: 100 },
       price_amount: { type: 'int', required: true, min: 0, max: 50_000_000 },
       price_unit: { type: 'enum', enum: Object.keys(PRICE_UNITS), default: 'per_unit' },
+      payment_methods: EXPERIENCE_SCHEMA.payment_methods,
       category_code: { type: 'enum', enum: CATEGORIES.map((c) => c.code) },
     });
     let category = b.category_code;
@@ -213,10 +220,10 @@ export function register(router) {
     }
     const TBC = 'A confirmar directamente con el vendedor';
     const id = (await ctx.db.run(`INSERT INTO experiences (provider_id, category_code, title, description, price_amount, price_unit, includes, excludes, extra_costs,
-        duration_minutes, zone, meeting_point, cancellation_policy, community_based, status, published_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'published',?) RETURNING id`,
+        duration_minutes, zone, meeting_point, cancellation_policy, community_based, payment_methods, status, published_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'published',?) RETURNING id`,
     p.id, category, b.title, `${b.title}. ${TBC}.`, b.price_amount, b.price_unit, TBC, TBC, 'Consúltalo con el vendedor antes de comprar',
-    60, p.zone, 'Donde esté el vendedor: confírmalo con él', 'A convenir directamente con el vendedor', p.community_based ? 1 : 0, now())).id;
+    60, p.zone, 'Donde esté el vendedor: confírmalo con él', 'A convenir directamente con el vendedor', p.community_based ? 1 : 0, b.payment_methods || '', now())).id;
     await audit(ctx.db, u.id, 'experience.quick_published', 'experience', id);
     await recomputeProvider(ctx.db, p.id, u.id);
     return { ok: true, id };

@@ -1,6 +1,6 @@
 // Vistas públicas: inicio, catálogo, detalle, perfil público, barrios/lugares, indicadores.
 import { api } from '../api.js';
-import { html, raw, render, $, $$, cop, hours, date, toast, formData, submitting, badge, stars, cover, photo, icon, levelBadge, CLASSIFICATION, TRUST_DESC } from '../ui.js';
+import { html, raw, render, $, $$, cop, hours, date, toast, formData, submitting, badge, stars, cover, photo, icon, levelBadge, payChips, paymentText, CLASSIFICATION, TRUST_DESC } from '../ui.js';
 import { heroScene, facadePattern } from '../art.js';
 import { savedRole, saveRole } from './welcome.js';
 import { MEDIA, CATEGORY_LOOK } from '../media.js';
@@ -23,6 +23,7 @@ export function experienceCard(e) {
           <p class="meta">${e.zone} · ${hours(e.duration_minutes)}</p>
           <h3>${e.title}</h3>
           <p class="meta">${e.provider_name} · ${stars(e.rating.average, e.rating.count)}</p>
+          ${payChips(e.payment_methods)}
           <p class="chips">${e.community_based ? badge('Comunitaria', 'purple') : ''}${e.is_demo ? badge('Dato demo', 'muted') : ''}</p>
         </div>
       </a>
@@ -204,6 +205,7 @@ export async function explore(main) {
       <div class="field"><label for="f-cat">Categoría</label><select id="f-cat" name="category"><option value="">Todas</option>${cat.categories.map((c) => html`<option value="${c.code}" ${sel('category', c.code)}>${c.name}</option>`)}</select></div>
       <div class="field"><label for="f-zone">Zona</label><select id="f-zone" name="zone"><option value="">Todas</option>${cat.zones.map((z) => html`<option ${sel('zone', z)}>${z}</option>`)}</select></div>
       <div class="field"><label for="f-price">Precio máx. (COP)</label><input id="f-price" name="max_price" type="number" min="0" step="5000" value="${p.get('max_price') || ''}"></div>
+      <div class="field"><label for="f-pay">Acepta</label><select id="f-pay" name="payment"><option value="">Cualquier forma de pago</option><option value="cash" ${sel('payment', 'cash')}>Efectivo</option><option value="transfer" ${sel('payment', 'transfer')}>Transferencia</option><option value="card" ${sel('payment', 'card')}>Datáfono / tarjeta</option></select></div>
       <div class="field"><label for="f-dur">Duración máx.</label><select id="f-dur" name="max_duration"><option value="">Cualquiera</option><option value="120" ${sel('max_duration', '120')}>Hasta 2 h</option><option value="240" ${sel('max_duration', '240')}>Hasta 4 h</option><option value="480" ${sel('max_duration', '480')}>Hasta 8 h</option></select></div>
       <div class="field"><label for="f-rating">Valoración mín.</label><select id="f-rating" name="min_rating"><option value="">Cualquiera</option><option value="4" ${sel('min_rating', '4')}>4 o más</option></select></div>
       <div class="field"><label for="f-sort">Ordenar</label><select id="f-sort" name="sort">
@@ -274,6 +276,7 @@ export async function experience(main, id) {
             <dt>Disponibilidad</dt><dd>${e.availability_note || 'No informada: confírmala con el prestador.'}</dd>
             ${e.requirements ? html`<dt>Requisitos (físicos, edad, seguridad)</dt><dd>${e.requirements}</dd>` : ''}
             ${e.recommendations ? html`<dt>Recomendaciones</dt><dd>${e.recommendations}</dd>` : ''}
+            <dt>Formas de pago</dt><dd>${paymentText(e.payment_methods)}</dd>
             <dt>Cancelación y cambios</dt><dd>${e.cancellation_policy}</dd>
           </dl>
           <p class="small muted">Última actualización de la ficha: ${date(e.updated_at)}</p>

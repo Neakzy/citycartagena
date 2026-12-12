@@ -265,6 +265,8 @@ export async function seedDemo(db, config) {
       'Qué significa que un prestador aparezca en el catálogo y qué NO significa.',
       'Para publicar, cada prestador pasa por un diagnóstico y sube evidencias privadas que un revisor humano evalúa según reglas por actividad. Esto es una revisión interna de la plataforma: no es una licencia, permiso, certificación oficial ni acto administrativo. La plataforma no expide RNT ni tarjetas profesionales, y no procesa pagos.',
       'Política de la plataforma.', editor);
+    // Formas de pago de las ofertas de ejemplo (variedad realista)
+    await t.run("UPDATE experiences SET payment_methods = CASE id % 4 WHEN 0 THEN 'cash' WHEN 1 THEN 'cash,transfer' WHEN 2 THEN 'cash,transfer,card' ELSE 'cash,card' END WHERE is_demo = 1");
   });
 }
 

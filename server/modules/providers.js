@@ -189,7 +189,7 @@ export async function publicProvider(db, p) {
     rating: { average: reviews.avg, count: reviews.n },
     trust_level: p.trust_level, score: p.score, level_since: p.level_since,
     photo_url: (await db.get('SELECT 1 AS ok FROM vendor_photos WHERE provider_id = ?', p.id)) ? `/api/vendors/${p.id}/photo` : null,
-    experiences: (await db.all(`SELECT id, title, category_code, price_amount, price_unit, duration_minutes, zone FROM experiences WHERE provider_id = ? AND status = 'published' ORDER BY published_at DESC`, p.id))
-      .map((e) => ({ ...e, price_unit_label: PRICE_UNITS[e.price_unit] })),
+    experiences: (await db.all(`SELECT id, title, category_code, price_amount, price_unit, duration_minutes, zone, payment_methods FROM experiences WHERE provider_id = ? AND status = 'published' ORDER BY published_at DESC`, p.id))
+      .map((e) => ({ ...e, price_unit_label: PRICE_UNITS[e.price_unit], payment_methods: String(e.payment_methods || '').split(',').filter(Boolean) })),
   };
 }

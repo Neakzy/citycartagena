@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { t } from '../i18n.js';
 import { carnetCard, trustBadge, resizeImage } from './vendor.js';
 import { html, raw, render, $, $$, toast, formData, submitting, badge, statusBadge, cop, hours, date, dateTime,
-  PROVIDER_STATUS, ITEM_STATUS, LEVEL, CLASSIFICATION, REQUEST_STATUS_TONE, TRUST_LEVEL, icon } from '../ui.js';
+  PROVIDER_STATUS, ITEM_STATUS, LEVEL, CLASSIFICATION, REQUEST_STATUS_TONE, TRUST_LEVEL, icon, paymentFields, withPayments } from '../ui.js';
 import { state, requireLogin, hasRole, getCatalog, go, refreshMe } from '../state.js';
 
 const TABS = [
@@ -268,6 +268,7 @@ function experienceForm(cat, e = {}, publishable = []) {
       <div class="field"><label for="x-meet">Punto de encuentro</label><input id="x-meet" name="meeting_point" required minlength="5" value="${e.meeting_point || ''}"></div>
       <div class="field"><label for="x-req">Requisitos físicos, de edad o de seguridad</label><input id="x-req" name="requirements" value="${e.requirements || ''}"></div>
       <div class="field"><label for="x-rec">Recomendaciones</label><input id="x-rec" name="recommendations" value="${e.recommendations || ''}"></div>
+      ${paymentFields(e.payment_methods)}
       <div class="field"><label for="x-cancel">Condiciones de cancelación o cambios</label><input id="x-cancel" name="cancellation_policy" required minlength="5" value="${e.cancellation_policy || ''}"></div>
       <div class="field"><label for="x-av">Disponibilidad (informativa)</label><input id="x-av" name="availability_note" value="${e.availability_note || ''}" placeholder="Ej.: sábados y domingos en la mañana"></div>
       <div class="field"><label for="x-lang">Idiomas</label><input id="x-lang" name="languages" value="${e.languages || 'Español'}"></div>
@@ -306,7 +307,7 @@ async function experiences(target) {
     $('#exp-cancel', editor).addEventListener('click', () => render(editor, ''));
     $('#exp-form', editor).addEventListener('submit', async (ev) => {
       ev.preventDefault();
-      const d = formData(ev.target);
+      const d = withPayments(formData(ev.target));
       d.community_based = !!d.community_based;
       const ok = await submitting(ev.target, () => (e?.id ? api.put(`/api/provider/me/experiences/${e.id}`, d) : api.post('/api/provider/me/experiences', d)));
       if (ok) { toast('Experiencia guardada.'); experiences(target); }
@@ -322,6 +323,7 @@ async function experiences(target) {
           <div class="field"><label for="q-p">Precio en pesos</label><input id="q-p" name="price_amount" type="number" inputmode="numeric" min="0" step="500" data-type="int" required></div>
           <div class="field"><label for="q-u">Se cobra</label><select id="q-u" name="price_unit">${Object.entries(cat.price_units).map(([v, l]) => html`<option value="${v}" ${v === 'per_unit' ? raw('selected') : ''}>${l}</option>`)}</select></div>
         </div>
+        ${paymentFields()}
         <p class="form-error" hidden tabindex="-1"></p>
         <div class="actions"><button class="btn" type="submit">Publicar ahora</button><button class="btn btn-ghost" type="button" id="q-cancel">Cancelar</button></div>
       </form>`);
@@ -329,7 +331,7 @@ async function experiences(target) {
     $('#q-cancel', editor).addEventListener('click', () => render(editor, ''));
     $('#quick-form', editor).addEventListener('submit', async (ev) => {
       ev.preventDefault();
-      const ok = await submitting(ev.target, () => api.post('/api/provider/me/quick-offer', formData(ev.target)));
+      const ok = await submitting(ev.target, () => api.post('/api/provider/me/quick-offer', withPayments(formData(ev.target))));
       if (ok) { toast('¡Publicada! Ya aparece en el catálogo.'); experiences(target); }
     });
   });

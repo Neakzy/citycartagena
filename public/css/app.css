@@ -476,3 +476,12 @@ body[data-route="bienvenida"] main.wrap { padding: 0; max-width: none; min-heigh
 /* Casilla del código de acceso */
 .otp-input { text-align: center; font-size: 1.9rem; font-weight: 700; letter-spacing: .5em; padding-left: .5em; min-height: 64px; }
 .otp-input::placeholder { letter-spacing: .4em; color: #c9bfa9; }
+
+/* Carnet + botones debajo (pantalla final del registro): en columna, no en fila */
+.carnet-stage { flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+.carnet-stage .photo-btn { width: 100%; max-width: 360px; margin-top: 0; }
+.done .two-col { align-items: start; }
+
+/* Formas de pago */
+.pay-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 2px; }
+.pay-chip { display: inline-flex; align-items: center; font-size: .72rem; font-weight: 800; padding: 3px 10px; border-radius: 99px; background: var(--green-soft); color: #11744b; }

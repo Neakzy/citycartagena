@@ -162,6 +162,25 @@ export function cover(code, label, { photoUrl = null, alt = '' } = {}) {
 export const LEVEL_ICON = { registered: 'dot', verified: 'shield', on_the_way: 'flag', formalized: 'seal' };
 export const levelBadge = (level) => html`<span class="lvl lvl-${level}">${icon(LEVEL_ICON[level] || 'dot', 14)}${(TRUST_LEVEL[level] || [level])[0]}</span>`;
 
+// ── Formas de pago (informativo: la plataforma no procesa pagos) ──
+export const PAYMENT_LABEL = { cash: 'Efectivo', transfer: 'Transferencia', card: 'Datáfono' };
+const asList = (v) => (Array.isArray(v) ? v : String(v || '').split(',')).filter((c) => PAYMENT_LABEL[c]);
+/** Texto claro para la ficha: "Efectivo y transferencia", "Todas: efectivo, transferencia y datáfono"… */
+export function paymentText(v) {
+  const l = asList(v);
+  if (!l.length) return 'A confirmar con el vendedor';
+  if (l.length === 3) return 'Todas: efectivo, transferencia y datáfono';
+  if (l.length === 1) return `Solo ${PAYMENT_LABEL[l[0]].toLowerCase()}`;
+  return l.map((c, i) => (i ? PAYMENT_LABEL[c].toLowerCase() : PAYMENT_LABEL[c])).join(' y ');
+}
+export const payChips = (v) => (asList(v).length ? html`<span class="pay-chips" aria-label="Formas de pago">${asList(v).map((c) => html`<span class="pay-chip">${PAYMENT_LABEL[c]}</span>`)}</span>` : '');
+/** Casillas para que el vendedor marque cómo le pueden pagar. */
+export const paymentFields = (selected = '') => html`<fieldset class="field"><legend>¿Cómo te pueden pagar?</legend>
+  <div class="radio-row">${Object.entries(PAYMENT_LABEL).map(([c, l]) => html`<label class="pill"><input type="checkbox" name="payments" value="${c}" data-group="1" ${asList(selected).includes(c) ? raw('checked') : ''}> ${l}</label>`)}</div>
+  <p class="small muted">Es solo información para el turista: la plataforma no cobra ni procesa pagos.</p></fieldset>`;
+/** Convierte las casillas marcadas en el campo que espera el servidor. */
+export const withPayments = (d) => { const { payments, ...rest } = d; return { ...rest, payment_methods: (payments || []).join(',') }; };
+
 /** Estado de carga: esqueletos con brillo (se siente más rápido que un "Cargando…"). */
 export function loading(target) {
   render(target, html`<div class="skeleton-page" role="status" aria-label="Cargando"><div class="sk sk-hero"></div><div class="sk-row"><div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div></div></div>`);

@@ -226,7 +226,9 @@ test('ninguna ruta de API permite pagos ni captura de datos financieros', async 
   assert.doesNotMatch(routes, /pay|checkout|cart|card|wallet|balance|refund|bank|tarjeta|pago/i);
   for (const url of ['/api/payments', '/api/checkout', '/api/cart']) assert.equal((await t.client().post(url, {})).status, 404);
   const cols = await t.db.all("SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema()");
-  assert.doesNotMatch(cols.map((x) => `${x.table_name}.${x.column_name}`).join('\n'), /card|cvv|iban|account_number|wallet|balance|payment|pago/i);
+  // Única excepción: experiences.payment_methods, que solo guarda códigos informativos (cash, transfer, card) de cómo
+  // acepta el vendedor que le paguen. No hay datos financieros ni se procesa ningún pago.
+  assert.doesNotMatch(cols.map((x) => `${x.table_name}.${x.column_name}`).filter((c) => c !== 'experiences.payment_methods').join('\n'), /card|cvv|iban|account_number|wallet|balance|payment|pago/i);
   // Campos financieros enviados se descartan
   const c = t.client();
   const r = await c.post('/api/auth/register', { email: 'pago@test.local', password: 'clave-segura-1', display_name: 'Pago', accept_privacy: true, card_number: '4111111111111111' });

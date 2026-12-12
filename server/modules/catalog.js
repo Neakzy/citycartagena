@@ -22,6 +22,9 @@ export const ACTIVITIES = [
 export const PRICE_UNITS = { per_person: 'por persona', per_group: 'por grupo', per_hour: 'por hora', per_activity: 'por actividad', per_unit: 'por unidad' };
 
 // ¿Qué vendes? Cada opción define la actividad y la categoría por defecto del vendedor.
+/** Formas de pago que un vendedor puede declarar (informativo: la plataforma no procesa pagos). */
+export const PAYMENT_CODES = ['cash', 'transfer', 'card'];
+
 export const VENDOR_KINDS = [
   { code: 'food', icon: 'fish', label: 'Comida y bebidas', activity: 'gastronomia', category: 'gastronomia', example: 'Pescado frito con arroz de coco' },
   { code: 'crafts', icon: 'bag', label: 'Artesanías y productos', activity: 'artesania', category: 'artesania', example: 'Manilla tejida' },

@@ -1,6 +1,6 @@
 // Vendedores: registro rápido por celular, carnet con QR y página pública de verificación.
 import { api } from '../api.js';
-import { html, raw, render, $, $$, toast, formData, submitting, badge, cop, date, stars, TRUST_DESC, icon, levelBadge, celebrate, seal } from '../ui.js';
+import { html, raw, render, $, $$, toast, formData, submitting, badge, cop, date, stars, TRUST_DESC, icon, levelBadge, celebrate, seal, paymentFields, withPayments, payChips } from '../ui.js';
 import { state, getCatalog, hasRole, go, refreshMe } from '../state.js';
 
 const W = { step: 'phone', phone: '', demoCode: '', code: '', need: null, kind: null };
@@ -159,6 +159,7 @@ const STEPS = {
           <div class="field"><label for="op">Precio en pesos</label><input id="op" name="price_amount" type="number" inputmode="numeric" min="0" step="500" data-type="int" placeholder="10000" required></div>
           <div class="field"><label for="ou">Se cobra</label><select id="ou" name="price_unit">${Object.entries(cat.price_units).map(([v, l]) => html`<option value="${v}" ${v === 'per_unit' ? raw('selected') : ''}>${l}</option>`)}</select></div>
         </div>
+        ${paymentFields()}
         <p class="form-error" hidden tabindex="-1"></p>
         <button class="btn btn-big" type="submit">Publicar y aparecer</button>
         <p class="small"><button type="button" class="link-btn" id="skip">Lo hago después</button></p>
@@ -166,7 +167,7 @@ const STEPS = {
     $('#skip').addEventListener('click', () => { W.step = 'done'; STEPS.done(main); });
     $('#f-offer').addEventListener('submit', async (ev) => {
       ev.preventDefault();
-      const ok = await submitting(ev.target, () => api.post('/api/provider/me/quick-offer', formData(ev.target)));
+      const ok = await submitting(ev.target, () => api.post('/api/provider/me/quick-offer', withPayments(formData(ev.target))));
       if (ok) { W.offerId = ok.id; toast('¡Listo! Ya apareces en CityCartagena.'); W.step = 'done'; STEPS.done(main); }
     });
   },
@@ -234,7 +235,7 @@ export async function verifyPage(main, token) {
       </section>
       <section class="card">
         <h2>Lista de precios</h2>
-        ${v.experiences.length ? html`<table><tbody>${v.experiences.map((e) => html`<tr><td><a href="#/experiencia/${e.id}">${e.title}</a></td><td class="price-cell"><strong>${cop(e.price_amount)}</strong> <span class="small muted">${e.price_unit_label}</span></td></tr>`)}</tbody></table>
+        ${v.experiences.length ? html`<table><tbody>${v.experiences.map((e) => html`<tr><td><a href="#/experiencia/${e.id}">${e.title}</a>${payChips(e.payment_methods)}</td><td class="price-cell"><strong>${cop(e.price_amount)}</strong> <span class="small muted">${e.price_unit_label}</span></td></tr>`)}</tbody></table>
           <p class="small muted">Precios informativos publicados por el vendedor. Si te cobran distinto, puedes reportarlo abajo.</p>` : html`<p class="muted">Este vendedor aún no publicó precios.</p>`}
         <p>${stars(v.rating.average, v.rating.count)}</p>
         ${v.whatsapp ? html`<a class="btn btn-wa" href="https://wa.me/${v.whatsapp}" target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>` : ''}
