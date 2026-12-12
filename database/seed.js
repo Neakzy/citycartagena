@@ -261,7 +261,7 @@ export async function seedDemo(db, config) {
       'Pescado frito, arroz con coco, patacón y dulces típicos: dónde probarlos en los barrios.',
       'La cocina cartagenera vive también en los barrios: La Boquilla para el pescado y el coco, Manga para el café y los dulces. Usa el filtro "Gastronomía" del catálogo para ver las experiencias publicadas y sus precios informativos.',
       'Texto general de demostración.', editor);
-    await place('news', 'Cómo funciona la verificación en CityCartagena', 'Otra zona de Cartagena',
+    await place('news', 'Cómo funciona la verificación en CartagenaConecta', 'Otra zona de Cartagena',
       'Qué significa que un prestador aparezca en el catálogo y qué NO significa.',
       'Para publicar, cada prestador pasa por un diagnóstico y sube evidencias privadas que un revisor humano evalúa según reglas por actividad. Esto es una revisión interna de la plataforma: no es una licencia, permiso, certificación oficial ni acto administrativo. La plataforma no expide RNT ni tarjetas profesionales, y no procesa pagos.',
       'Política de la plataforma.', editor);
@@ -286,7 +286,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const { openDb } = await import('../server/db.js');
   const config = loadConfig();
   if (config.databaseUrl && !process.argv.includes('--yes')) {
-    console.error('DATABASE_URL apunta a una base remota. Esto BORRA las tablas de CityCartagena y recarga la demo.\nSi estás seguro, ejecuta: npm run seed -- --yes');
+    console.error('DATABASE_URL apunta a una base remota. Esto BORRA las tablas de CartagenaConecta y recarga la demo.\nSi estás seguro, ejecuta: npm run seed -- --yes');
     process.exit(1);
   }
   const db = await openDb(config);

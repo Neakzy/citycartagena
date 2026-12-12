@@ -23,7 +23,7 @@ function shell(inner) {
     <section class="welcome">
       ${raw(heroScene())}
       <div class="welcome-top">
-        <span class="brand-text welcome-brand"><span class="brand-mark" aria-hidden="true"></span>CityCartagena</span>
+        <span class="brand-text welcome-brand"><span class="brand-mark" aria-hidden="true"></span>CartagenaConecta</span>
         <div class="lang-switch" role="group" aria-label="Idioma / Language">
           <button type="button" data-wlang="es" aria-pressed="${String(getLang() === 'es')}">ES</button>
           <button type="button" data-wlang="en" aria-pressed="${String(getLang() === 'en')}">EN</button>
@@ -69,7 +69,7 @@ function view() {
   }
   return shell(html`
     <p class="eyebrow">Bienvenido a Cartagena de Indias</p>
-    <h1>¿Cómo quieres usar <em>CityCartagena</em>?</h1>
+    <h1>¿Cómo quieres usar <em>CartagenaConecta</em>?</h1>
     <p class="lead">Elige una opción para empezar. Siempre puedes cambiar después.</p>
     <div class="role-grid">
       <button type="button" class="role-card role-tourist" data-role="tourist"><span class="role-ic">${icon('compass', 34)}</span><strong>Soy turista</strong><span>Quiero descubrir experiencias y comprarle a gente local.</span></button>

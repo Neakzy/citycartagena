@@ -25,7 +25,7 @@ const initials = (name) => String(name || '?').split(/\s+/).slice(0, 2).map((w) 
 export function carnetCard(c) {
   return html`
     <div class="carnet carnet-${c.level}">
-      <div class="carnet-head"><span class="brand-mark" aria-hidden="true"></span><strong>CityCartagena</strong><span class="small">Carnet de vendedor</span></div>
+      <div class="carnet-head"><span class="brand-mark" aria-hidden="true"></span><strong>CartagenaConecta</strong><span class="small">Carnet de vendedor</span></div>
       <div class="carnet-body">
         <div class="carnet-photo">${c.photo_url ? html`<img src="${c.photo_url}" alt="Foto del vendedor">` : html`<span class="initials" aria-hidden="true">${initials(c.business_name)}</span>`}</div>
         <div class="carnet-info">
@@ -37,7 +37,7 @@ export function carnetCard(c) {
       </div>
       <div class="carnet-qr"><img src="${c.qr_url}" alt="Código QR para verificar este carnet" width="150" height="150"><p class="small">Escanea para verificar</p></div>
       ${c.is_demo ? html`<p class="small muted">Carnet de demostración</p>` : ''}
-      <p class="carnet-foot small">Verificación de CityCartagena. No es una certificación del Estado.</p>
+      <p class="carnet-foot small">Verificación de CartagenaConecta. No es una certificación del Estado.</p>
     </div>`;
 }
 
@@ -168,14 +168,14 @@ const STEPS = {
     $('#f-offer').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const ok = await submitting(ev.target, () => api.post('/api/provider/me/quick-offer', withPayments(formData(ev.target))));
-      if (ok) { W.offerId = ok.id; toast('¡Listo! Ya apareces en CityCartagena.'); W.step = 'done'; STEPS.done(main); }
+      if (ok) { W.offerId = ok.id; toast('¡Listo! Ya apareces en CartagenaConecta.'); W.step = 'done'; STEPS.done(main); }
     });
   },
   async done(main) {
     const { carnet, trust } = await api.get('/api/vendor/me/carnet');
     render(main, html`
       <section class="done">
-        <div class="card done-head step-in"><h1>¡Ya estás en CityCartagena!</h1><p>Los turistas ya pueden ver tu oferta y tu precio. Este es tu carnet: se actualiza solo cuando subes de nivel.</p></div>
+        <div class="card done-head step-in"><h1>¡Ya estás en CartagenaConecta!</h1><p>Los turistas ya pueden ver tu oferta y tu precio. Este es tu carnet: se actualiza solo cuando subes de nivel.</p></div>
         <div class="two-col">
           <div class="carnet-stage">${carnetCard(carnet)}
             <label class="btn btn-ghost photo-btn">Agregar mi foto (+3 puntos)<input type="file" id="photo" accept="image/*" hidden></label>
@@ -207,11 +207,11 @@ const STEPS = {
 export async function verifyPage(main, token) {
   let res;
   try { res = await api.get(`/api/verify/${token}`); } catch {
-    render(main, html`<article class="verify-page"><div class="verify-banner level-invalid"><div><p class="eyebrow">Verificación CityCartagena</p><h1>Carnet no válido</h1><p>Este código QR no corresponde a un vendedor registrado, o el carnet fue reemplazado. No compres confiando en él.</p></div></div><a class="btn" href="#/explorar">Ver vendedores registrados</a></article>`);
+    render(main, html`<article class="verify-page"><div class="verify-banner level-invalid"><div><p class="eyebrow">Verificación CartagenaConecta</p><h1>Carnet no válido</h1><p>Este código QR no corresponde a un vendedor registrado, o el carnet fue reemplazado. No compres confiando en él.</p></div></div><a class="btn" href="#/explorar">Ver vendedores registrados</a></article>`);
     return;
   }
   if (!res.valid) {
-    render(main, html`<article class="verify-page"><div class="verify-banner level-invalid"><div><p class="eyebrow">Verificación CityCartagena</p><h1>${res.business_name}</h1><p>Este carnet está suspendido.</p></div></div></article>`);
+    render(main, html`<article class="verify-page"><div class="verify-banner level-invalid"><div><p class="eyebrow">Verificación CartagenaConecta</p><h1>${res.business_name}</h1><p>Este carnet está suspendido.</p></div></div></article>`);
     return;
   }
   const v = res.vendor;
@@ -220,7 +220,7 @@ export async function verifyPage(main, token) {
       <div class="verify-banner level-${v.trust_level}">
         <div class="verify-photo">${v.photo_url ? html`<img src="${v.photo_url}" alt="Foto del vendedor">` : html`<span class="initials" aria-hidden="true">${initials(v.business_name)}</span>`}</div>
         <div>
-          <p class="eyebrow">Verificación CityCartagena</p>
+          <p class="eyebrow">Verificación CartagenaConecta</p>
           <h1>${v.business_name}</h1>
           <p>${trustBadge(v.trust_level)} <span class="small">· ${v.zone}</span></p>
           ${v.is_demo ? html`<p class="small">Perfil de demostración</p>` : ''}
@@ -240,7 +240,7 @@ export async function verifyPage(main, token) {
         <p>${stars(v.rating.average, v.rating.count)}</p>
         ${v.whatsapp ? html`<a class="btn btn-wa" href="https://wa.me/${v.whatsapp}" target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>` : ''}
       </section>
-      <p class="note small">CityCartagena revisa lo que se indica arriba. Esto no es una licencia, permiso ni certificación del Estado, y la plataforma no cobra ni procesa pagos: acuerdas el pago directamente con el vendedor.</p>
+      <p class="note small">CartagenaConecta revisa lo que se indica arriba. Esto no es una licencia, permiso ni certificación del Estado, y la plataforma no cobra ni procesa pagos: acuerdas el pago directamente con el vendedor.</p>
       <details class="card report"><summary>Reportar a este vendedor</summary>
         <form id="f-report" novalidate><div class="field"><label for="rr">¿Qué pasó?</label><textarea id="rr" name="reason" rows="3" minlength="5" maxlength="500" required></textarea></div>
         <p class="form-error" hidden tabindex="-1"></p><button class="btn btn-sm" type="submit">Enviar reporte</button></form>

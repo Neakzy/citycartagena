@@ -52,7 +52,7 @@ export async function registerView(main) {
       <div class="field"><label for="r-name">Nombre visible</label><input id="r-name" name="display_name" required minlength="2" maxlength="80" autocomplete="name"></div>
       <div class="field"><label for="r-email">Correo</label><input id="r-email" name="email" type="email" required autocomplete="email"></div>
       <div class="field"><label for="r-pass">Contraseña (mínimo 8 caracteres)</label><input id="r-pass" name="password" type="password" minlength="8" required autocomplete="new-password"></div>
-      <fieldset class="field"><legend>¿Cómo vas a usar CityCartagena?</legend>
+      <fieldset class="field"><legend>¿Cómo vas a usar CartagenaConecta?</legend>
         <label class="check"><input type="radio" name="kind" value="tourist" ${asProvider ? '' : 'checked'}> Quiero descubrir experiencias (turista)</label>
         <label class="check"><input type="radio" name="kind" value="provider" ${asProvider ? 'checked' : ''}> Ofrezco una experiencia y quiero formalizarme (prestador)</label>
       </fieldset>
@@ -120,7 +120,7 @@ export async function terms(main) {
     <article class="card article">
       <h1>Términos y alcance de la plataforma</h1>
       <p class="note">Texto informativo; pendiente de revisión jurídica.</p>
-      <h2>Qué es CityCartagena</h2>
+      <h2>Qué es CartagenaConecta</h2>
       <p>Un espacio de formalización, información, descubrimiento y contacto directo entre turistas y prestadores turísticos locales de Cartagena.</p>
       <h2>Qué no es</h2>
       <ul>

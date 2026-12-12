@@ -154,7 +154,7 @@ export async function home(main) {
         </div>
         <div class="carnet-stage reveal">
           <div class="carnet carnet-on_the_way">
-            <div class="carnet-head"><span class="brand-mark" aria-hidden="true"></span><strong>CityCartagena</strong><span class="small">Carnet de vendedor</span></div>
+            <div class="carnet-head"><span class="brand-mark" aria-hidden="true"></span><strong>CartagenaConecta</strong><span class="small">Carnet de vendedor</span></div>
             <div class="carnet-body"><div class="carnet-photo"><span class="initials" aria-hidden="true">DP</span></div><div class="carnet-info"><h3>Doña Petra</h3><p class="small muted">La Boquilla</p><p>${levelBadge('on_the_way')}</p></div></div>
             <div class="carnet-qr"><span class="carnet-demo-qr" aria-hidden="true">${icon('qr', 96)}</span><p class="small">Ejemplo de carnet</p></div>
           </div>
@@ -250,7 +250,7 @@ export async function experience(main, id) {
   const { experience: e } = await api.get(`/api/experiences/${id}`);
   const me = state.me;
   const own = me.provider && me.provider.id === e.provider.id;
-  const wa = e.provider.whatsapp ? `https://wa.me/${e.provider.whatsapp}?text=${encodeURIComponent(`Hola, vi "${e.title}" en CityCartagena y quiero más información.`)}` : null;
+  const wa = e.provider.whatsapp ? `https://wa.me/${e.provider.whatsapp}?text=${encodeURIComponent(`Hola, vi "${e.title}" en CartagenaConecta y quiero más información.`)}` : null;
   render(main, html`
     <nav class="crumbs" aria-label="Ruta"><a href="#/explorar">Explorar</a> / <span>${e.category_name}</span></nav>
     <div class="detail">

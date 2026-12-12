@@ -14,7 +14,7 @@ async function sendInalambria({ key }, phone, code) {
   const res = await fetch('https://api.inalambria.express/v1/messages/send', {
     method: 'POST', signal: AbortSignal.timeout(15_000),
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ content: `CityCartagena: tu código es ${code}. Vence en 10 minutos. No lo compartas.`, recipients: [`+${phone}`], async: false }),
+    body: JSON.stringify({ content: `CartagenaConecta: tu código es ${code}. Vence en 10 minutos. No lo compartas.`, recipients: [`+${phone}`], async: false }),
   });
   if (!res.ok) throw new Error(`inalambria ${res.status}: ${(await res.text().catch(() => '')).slice(0, 200)}`);
   const j = await res.json().catch(() => ({}));
@@ -23,7 +23,7 @@ async function sendInalambria({ key }, phone, code) {
 
 /** Envía el código por SMS con ClickSend (API REST v3, autenticación básica usuario + API key). */
 async function sendClickSend({ username, key, sender }, phone, code) {
-  const msg = { to: `+${phone}`, body: `CityCartagena: tu código es ${code}. Vence en 10 minutos. No lo compartas.` };
+  const msg = { to: `+${phone}`, body: `CartagenaConecta: tu código es ${code}. Vence en 10 minutos. No lo compartas.` };
   if (sender) msg.from = sender;
   const res = await fetch('https://rest.clicksend.com/v3/sms/send', {
     method: 'POST', body: JSON.stringify({ messages: [msg] }), signal: AbortSignal.timeout(10_000),
@@ -37,7 +37,7 @@ async function sendClickSend({ username, key, sender }, phone, code) {
 
 /** Envía el código por SMS con Infobip (API REST, sin SDK). `baseUrl` es el dominio de tu cuenta, p. ej. xxxxx.api.infobip.com. */
 async function sendInfobip({ key, baseUrl, sender }, phone, code) {
-  const msg = { destinations: [{ to: phone }], text: `CityCartagena: tu código es ${code}. Vence en 10 minutos. No lo compartas.` };
+  const msg = { destinations: [{ to: phone }], text: `CartagenaConecta: tu código es ${code}. Vence en 10 minutos. No lo compartas.` };
   if (sender) msg.from = sender;
   const res = await fetch(`https://${baseUrl}/sms/2/text/advanced`, {
     method: 'POST', body: JSON.stringify({ messages: [msg] }), signal: AbortSignal.timeout(10_000),
@@ -51,7 +51,7 @@ async function sendInfobip({ key, baseUrl, sender }, phone, code) {
 /** Envía el código por SMS o WhatsApp con Twilio (API REST, sin SDK). `from` puede ser un número o `whatsapp:+14155238886`. */
 async function sendOtp({ sid, token, from }, phone, code) {
   const wa = from.startsWith('whatsapp:');
-  const body = new URLSearchParams({ To: `${wa ? 'whatsapp:' : ''}+${phone}`, From: from, Body: `CityCartagena: tu código es ${code}. Vence en 10 minutos. No lo compartas.` });
+  const body = new URLSearchParams({ To: `${wa ? 'whatsapp:' : ''}+${phone}`, From: from, Body: `CartagenaConecta: tu código es ${code}. Vence en 10 minutos. No lo compartas.` });
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, {
     method: 'POST', body, signal: AbortSignal.timeout(10_000),
     headers: { Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}`, 'Content-Type': 'application/x-www-form-urlencoded' },

@@ -1,4 +1,4 @@
-/* CityCartagena — diseño "Caribe colonial moderno". Mobile-first. Sin dependencias ni CDN. */
+/* CartagenaConecta — diseño "Caribe colonial moderno". Mobile-first. Sin dependencias ni CDN. */
 @font-face { font-family: "Plus Jakarta Sans"; src: url("/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2"); font-weight: 200 800; font-style: normal; font-display: swap; }
 @font-face { font-family: "Fraunces"; src: url("/fonts/fraunces-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
 @font-face { font-family: "Fraunces"; src: url("/fonts/fraunces-latin-wght-italic.woff2") format("woff2"); font-weight: 100 900; font-style: italic; font-display: swap; }
@@ -485,3 +485,13 @@ body[data-route="bienvenida"] main.wrap { padding: 0; max-width: none; min-heigh
 /* Formas de pago */
 .pay-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 2px; }
 .pay-chip { display: inline-flex; align-items: center; font-size: .72rem; font-weight: 800; padding: 3px 10px; border-radius: 99px; background: var(--green-soft); color: #11744b; }
+
+/* Cabecera compacta en celulares angostos (el nombre CartagenaConecta es más largo) */
+.brand { min-width: 0; }
+@media (max-width: 440px) {
+  .brand { gap: 8px; } .brand-mark { width: 32px; height: 32px; border-radius: 10px; }
+  .brand-text { font-size: .98rem; } .brand-text small { font-size: .54rem; letter-spacing: .1em; }
+  .header-tools { gap: 3px; } .login-btn { padding: 0 11px; } .login-text { font-size: .8rem; }
+  .lang-switch button { padding: 4px 7px; } .icon-btn { min-width: 36px; }
+}
+@media (max-width: 360px) { .brand-text small { display: none; } }

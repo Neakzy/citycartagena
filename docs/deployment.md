@@ -82,7 +82,7 @@ Si faltan las variables del proveedor elegido, `/api/auth/otp/request` responde 
 Correos `turista@`, `prestador@`, `prestador2@`, `revisor@`, `asesor@`, `editor@`, `moderador@` + `demo.local`. La contraseña es el valor de `DEMO_PASSWORD` (ver *Environment* en Render). Ninguna es administradora. Si no vas a usarlas, ponlas fuera de uso con `SEED_DEMO=false` en un despliegue nuevo, o bórralas desde Supabase.
 
 ## 7. Operación
-- **Reiniciar la demo en la nube:** `npm run seed -- --yes` con `DATABASE_URL` (borra solo las tablas de CityCartagena y recarga). No lo ejecutes con datos reales.
+- **Reiniciar la demo en la nube:** `npm run seed -- --yes` con `DATABASE_URL` (borra solo las tablas de CartagenaConecta y recarga). No lo ejecutes con datos reales.
 - **Copias de seguridad:** Supabase las hace en planes de pago; en el gratuito exporta con `pg_dump` antes de cambios grandes.
 - **Rotar secretos:** cambia la variable en Render y redeploya (cerrar sesiones: cambiar `URL_SIGNING_SECRET`).
 - **Evidencias privadas** viven en la base (`bytea`, máx. 5 MB). Con mucho volumen conviene Supabase Storage.

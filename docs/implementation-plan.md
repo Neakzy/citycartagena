@@ -71,7 +71,7 @@ Monolito modular en Node.js con frontend HTML/CSS/JS sin framework. Ver [overvie
 
 ## 7. Alineación con los planes (verificada en los documentos)
 
-| Documento | Programa o eje | Meta o diagnóstico | Cómo contribuye CityCartagena (sin afirmar que cumple la meta) |
+| Documento | Programa o eje | Meta o diagnóstico | Cómo contribuye CartagenaConecta (sin afirmar que cumple la meta) |
 |---|---|---|---|
 | Plan de Desarrollo Distrital 2024–2027 | 6.5.2 Turismo Sostenible e Incluyente con las Comunidades | Fortalecer la cadena de prestadores "fomentando la transición hacia la formalidad"; crear 8 rutas comunitarias; crear un Portal Único de Información Turística sobre la Oferta; implementar una tecnología de destino turístico inteligente | Acompaña la formalización (diagnóstico, ruta, revisión). Es un catálogo verificable de oferta local con experiencias comunitarias. Mide la distribución territorial |
 | Plan de Desarrollo Distrital 2024–2027 | 6.5.1 Seguridad, Vigilancia y Control para un Turismo Responsable | Control y prevención de prestadores; información y orientación al turista | Muestra al turista el responsable del servicio, los requisitos revisados, los precios y las condiciones |

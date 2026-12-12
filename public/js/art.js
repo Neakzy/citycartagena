@@ -1,4 +1,4 @@
-// Ilustraciones y los íconos de CityCartagena, dibujados en SVG desde código (sin imágenes externas).
+// Ilustraciones y los íconos de CartagenaConecta, dibujados en SVG desde código (sin imágenes externas).
 // Todo es decorativo (aria-hidden) salvo donde se indique. Sin dependencias ni imports.
 
 // ───────────── Íconos (trazo, 24×24) ─────────────

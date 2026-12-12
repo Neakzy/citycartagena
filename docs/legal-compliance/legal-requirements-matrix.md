@@ -19,7 +19,7 @@ No se pudo consultar el Gestor Normativo de Función Pública (error de certific
 
 El equipo decidió que **cualquier vendedor pueda aparecer y vender sin documentos**, porque la informalidad existe y la plataforma busca acompañarla hacia la formalización con un sistema de niveles y puntaje (ver README). En consecuencia, **los requisitos ya no bloquean la publicación**: solo determinan el puntaje y el nivel (Registrado, Verificado, En camino, Formalizado).
 
-Esto choca con lo que se leyó en fuente oficial, **si** CityCartagena se considera una "plataforma electrónica o digital de servicios turísticos":
+Esto choca con lo que se leyó en fuente oficial, **si** CartagenaConecta se considera una "plataforma electrónica o digital de servicios turísticos":
 - Ley 2068 de 2020, art. 38 num. 4: la plataforma debe "no publicar o retirar" las ofertas de prestadores sin inscripción activa y vigente en el RNT.
 - Ley 2068 de 2020, art. 39: el operador responde ante el consumidor por publicidad engañosa si lo permite.
 - Ley 300 de 1996, art. 61: el RNT es requisito previo y obligatorio para operar los prestadores de servicios turísticos de la lista del art. 62 (alojamiento, agencias, guías, transporte turístico, entre otros).
@@ -66,7 +66,7 @@ Mitigaciones ya implementadas: el nivel "Registrado" se muestra con la leyenda "
 
 ## 4. Obligaciones de la propia plataforma
 
-**Pregunta abierta para el abogado:** ¿CityCartagena es una "plataforma electrónica o digital de servicios turísticos" en el sentido del art. 3 num. 8 de la Ley 2068? La definición habla de plataformas que permiten buscar, contactar, reservar y/o pagar, cuyos intermediarios "cobran una comisión, remuneración o tarifa de uso". También excluye a quienes solo prestan servicios de publicidad o difunden contenidos sin un modelo de negocio de intermediación. CityCartagena no cobra comisiones, no procesa pagos ni confirma reservas. Si **sí** encaja, la plataforma debería inscribirse en el RNT (Decreto 1074 art. 2.2.4.1.1.13 num. 14) y cumplir el art. 38.
+**Pregunta abierta para el abogado:** ¿CartagenaConecta es una "plataforma electrónica o digital de servicios turísticos" en el sentido del art. 3 num. 8 de la Ley 2068? La definición habla de plataformas que permiten buscar, contactar, reservar y/o pagar, cuyos intermediarios "cobran una comisión, remuneración o tarifa de uso". También excluye a quienes solo prestan servicios de publicidad o difunden contenidos sin un modelo de negocio de intermediación. CartagenaConecta no cobra comisiones, no procesa pagos ni confirma reservas. Si **sí** encaja, la plataforma debería inscribirse en el RNT (Decreto 1074 art. 2.2.4.1.1.13 num. 14) y cumplir el art. 38.
 
 Aun sin resolver esa pregunta, el prototipo **ya adopta voluntariamente** las obligaciones del art. 38 que puede cumplir:
 

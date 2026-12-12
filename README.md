@@ -1,4 +1,4 @@
-# CityCartagena
+# CartagenaConecta
 
 **Plataforma de formalización, confianza y descubrimiento turístico local para Cartagena de Indias.**
 Prototipo funcional del **Reto 1 “Turismo con sello local: turismo inclusivo y formal”** (Secretaría de Turismo, Alcaldía Mayor de Cartagena de Indias).
@@ -7,7 +7,7 @@ Prototipo funcional del **Reto 1 “Turismo con sello local: turismo inclusivo y
 
 ## La idea: una escalera de confianza para vendedores informales
 
-La informalidad existe y seguirá existiendo, así que CityCartagena **no pide documentos para aparecer ni para vender**. En lugar de una puerta, ofrece una escalera:
+La informalidad existe y seguirá existiendo, así que CartagenaConecta **no pide documentos para aparecer ni para vender**. En lugar de una puerta, ofrece una escalera:
 
 | Nivel | Qué significa | Cómo se llega |
 |---|---|---|
@@ -21,7 +21,7 @@ La informalidad existe y seguirá existiendo, así que CityCartagena **no pide d
 - **Carnet con QR**: el turista lo escanea y ve, sin iniciar sesión, la foto, el nivel, lo que se revisó y la **lista de precios**, con un botón para reportar. Nunca muestra documento ni celular. Si se pierde, se reemplaza y el QR anterior deja de servir.
 - Los niveles describen lo que revisó la plataforma; **no son una certificación del Estado**.
 
-> **Decisión de producto (11 de diciembre de 2026):** cualquier vendedor puede publicar sin documentos. Hay un riesgo jurídico abierto: si CityCartagena se considera una "plataforma digital de servicios turísticos" (Ley 2068 de 2020, art. 3 num. 8), el art. 38 num. 4 la obliga a no publicar ofertas de prestadores sin RNT activo y el art. 39 la hace responder por publicidad engañosa. Debe resolverlo un abogado antes de operar con usuarios reales. Ver la [matriz legal](docs/legal-compliance/legal-requirements-matrix.md).
+> **Decisión de producto (11 de diciembre de 2026):** cualquier vendedor puede publicar sin documentos. Hay un riesgo jurídico abierto: si CartagenaConecta se considera una "plataforma digital de servicios turísticos" (Ley 2068 de 2020, art. 3 num. 8), el art. 38 num. 4 la obliga a no publicar ofertas de prestadores sin RNT activo y el art. 39 la hace responder por publicidad engañosa. Debe resolverlo un abogado antes de operar con usuarios reales. Ver la [matriz legal](docs/legal-compliance/legal-requirements-matrix.md).
 
 ## Qué hace
 
@@ -83,7 +83,7 @@ npm start            # http://localhost:3000
 3. En `.env` escribe `DATABASE_URL=` seguido de esa URI, con tu contraseña de base de datos en lugar de `[YOUR-PASSWORD]`.
 4. `npm run db:migrate`: aplica las migraciones a Supabase y muestra el estado (idempotente; nunca borra datos). Guía completa de nube en [`docs/deployment.md`](docs/deployment.md).
 5. `npm start`: arranca contra Supabase. Con la base vacía carga solo los datos de referencia (y la demo si `SEED_DEMO=true`).
-6. Para reiniciar la demo en Supabase: `npm run seed -- --yes`. Solo borra las tablas de CityCartagena.
+6. Para reiniciar la demo en Supabase: `npm run seed -- --yes`. Solo borra las tablas de CartagenaConecta.
 
 Las tablas tienen RLS activo y los permisos de `anon` y `authenticated` revocados: la API REST pública de Supabase no expone ningún dato. El servidor se conecta como propietario por la cadena de conexión, que nunca llega al navegador.
 
@@ -162,7 +162,7 @@ docs/           plan, arquitectura, permisos, matriz legal, flujos, pruebas, gui
 
 ## Limitaciones conocidas
 
-- **La interpretación jurídica final está pendiente.** Hay seis reglas verificadas en fuente oficial y nueve pendientes; la pregunta de si CityCartagena es una "plataforma digital de servicios turísticos" (Ley 2068, art. 3 num. 8) debe resolverla un abogado.
+- **La interpretación jurídica final está pendiente.** Hay seis reglas verificadas en fuente oficial y nueve pendientes; la pregunta de si CartagenaConecta es una "plataforma digital de servicios turísticos" (Ley 2068, art. 3 num. 8) debe resolverla un abogado.
 - **La validación con usuarios reales aún no está hecha.** Hay una plantilla en el plan de pruebas; no se reportan resultados que no existen.
 - Las evidencias se guardan en la base de datos (`bytea`, máximo 5 MB). Con más volumen convendría Supabase Storage.
 - El rate limiting vive en memoria, así que funciona con una sola instancia del servidor.

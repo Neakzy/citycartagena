@@ -122,7 +122,7 @@ function renderFooter() {
     <div class="footer-body">
       <div class="wrap footer-grid">
         <div>
-          <p class="footer-brand"><span class="brand-mark" aria-hidden="true"></span> CityCartagena</p>
+          <p class="footer-brand"><span class="brand-mark" aria-hidden="true"></span> CartagenaConecta</p>
           <p>Conecta a vendedores y prestadores locales de Cartagena con turistas, con información clara y sin intermediarios.</p>
         </div>
         <div>

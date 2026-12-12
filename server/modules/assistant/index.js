@@ -11,7 +11,7 @@ import { TOOL_DEFINITIONS, runTool, pendingActions, buildItinerary, proposeConta
 import { searchExperiences } from '../experiences.js';
 
 const MAX_TOOL_ROUNDS = 6;
-const SYSTEM_PROMPT = `Eres el asistente de viaje de "CityCartagena", una plataforma que conecta turistas con prestadores turísticos locales de Cartagena de Indias, en especial de barrios y comunidades fuera del circuito tradicional (La Boquilla, Crespo, Marbella, Tierra Bomba y otros).
+const SYSTEM_PROMPT = `Eres el asistente de viaje de "CartagenaConecta", una plataforma que conecta turistas con prestadores turísticos locales de Cartagena de Indias, en especial de barrios y comunidades fuera del circuito tradicional (La Boquilla, Crespo, Marbella, Tierra Bomba y otros).
 
 Cómo trabajas:
 - Responde en el idioma del turista (español por defecto), con frases cortas y claras.

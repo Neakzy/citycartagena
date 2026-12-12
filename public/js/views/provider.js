@@ -76,7 +76,7 @@ async function carnet(target) {
         <div class="carnet-wrap">${carnetCard(c)}</div>
         <div class="actions no-print">
           <button class="btn" id="print" type="button">Imprimir o guardar PDF</button>
-          <a class="btn btn-wa" id="share" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=${encodeURIComponent(`Mi carnet de vendedor en CityCartagena (puedes verificarme): ${c.url}`)}">Compartir por WhatsApp</a>
+          <a class="btn btn-wa" id="share" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=${encodeURIComponent(`Mi carnet de vendedor en CartagenaConecta (puedes verificarme): ${c.url}`)}">Compartir por WhatsApp</a>
         </div>
         <div class="actions no-print">
           <label class="btn btn-ghost">Cambiar mi foto<input type="file" id="photo" accept="image/*" hidden></label>

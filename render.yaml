@@ -1,4 +1,4 @@
-# Despliegue de CityCartagena en Render (https://render.com) — plan gratuito.
+# Despliegue de CartagenaConecta en Render (https://render.com) — plan gratuito.
 # Los datos viven en Supabase (DATABASE_URL). Las migraciones se aplican solas al arrancar.
 # Con la base vacía, el primer arranque carga los datos de referencia y, si SEED_DEMO=true, la demo ficticia.
 # Guía completa: docs/deployment.md
