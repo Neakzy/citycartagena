@@ -495,3 +495,9 @@ body[data-route="bienvenida"] main.wrap { padding: 0; max-width: none; min-heigh
   .lang-switch button { padding: 4px 7px; } .icon-btn { min-width: 36px; }
 }
 @media (max-width: 360px) { .brand-text small { display: none; } }
+
+/* Evitar que un texto largo (por ejemplo la dirección del carnet) ensanche la página en el celular */
+.two-col { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { .two-col { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.two-col > *, .detail > *, .grid > *, .auth-layout > * { min-width: 0; }
+main a, main p, main li, main dd, main td { overflow-wrap: anywhere; }
