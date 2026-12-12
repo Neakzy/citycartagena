@@ -11,6 +11,9 @@ test('en producción no se permite el modo de código en pantalla', () => {
   try {
     Object.assign(process.env, { NODE_ENV: 'production', URL_SIGNING_SECRET: 'x'.repeat(40), OTP_MODE: 'demo' });
     delete process.env.ALLOW_DEMO_OTP;
+    delete process.env.DATABASE_URL;
+    assert.throws(() => loadConfig(), /DATABASE_URL es obligatorio/, 'sin base de datos remota no arranca en producción');
+    process.env.DATABASE_URL = 'postgresql://u:p@db.example.test:5432/postgres';
     assert.throws(() => loadConfig(), /OTP_MODE=demo/);
     process.env.OTP_MODE = 'twilio';
     const c = loadConfig();

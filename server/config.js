@@ -25,6 +25,9 @@ export function loadConfig(overrides = {}) {
     if (isProd) throw new Error('URL_SIGNING_SECRET es obligatorio en producción');
     signingSecret = crypto.randomBytes(32).toString('hex'); // efímero en desarrollo
   }
+  if (isProd && !env.DATABASE_URL) {
+    throw new Error('DATABASE_URL es obligatorio en producción (cadena del Session pooler de Supabase). Sin ella la app usaría la base embebida de desarrollo, que no sirve en un servidor.');
+  }
   if (isProd && (env.OTP_MODE || 'twilio') === 'demo' && env.ALLOW_DEMO_OTP !== 'true') {
     throw new Error('OTP_MODE=demo muestra el código en pantalla y no se permite en producción (usa twilio, o ALLOW_DEMO_OTP=true bajo tu responsabilidad).');
   }
