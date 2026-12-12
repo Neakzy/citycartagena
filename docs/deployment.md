@@ -31,7 +31,10 @@ El servidor también aplica las migraciones pendientes al arrancar, así que en 
 **Pasar datos locales a Supabase:** los datos locales (PGlite) son de demostración, por eso no se copian. Si quieres contenido de ejemplo en la nube usa `SEED_DEMO=true` (paso 4). Para un traspaso real de datos entre dos bases Postgres usa `pg_dump --data-only --exclude-table=schema_migrations` y `psql`, después de migrar el destino.
 
 ## 3. Códigos de acceso por celular
-Los vendedores entran con su celular y un código de 6 dígitos. Proveedores soportados: **Infobip** (`OTP_MODE=infobip`, el de `render.yaml`), **ClickSend** (`OTP_MODE=clicksend`) y **Twilio** (`OTP_MODE=twilio`).
+Los vendedores entran con su celular y un código de 6 dígitos. Proveedores soportados: **Inalambria Express** (`OTP_MODE=inalambria`, el de `render.yaml`; proveedor colombiano), **Infobip** (`OTP_MODE=infobip`), **ClickSend** (`OTP_MODE=clicksend`) y **Twilio** (`OTP_MODE=twilio`).
+
+### Inalambria Express (SMS en Colombia)
+Documentación pública: https://api.inalambria.express/docs. En Render define `OTP_MODE=inalambria` y `INALAMBRIA_API_KEY` (token que empieza por `sk_live_` o `sk_test_`; el de prueba no entrega SMS reales). La cuenta necesita saldo; si falta, la API responde 402 y queda registrado en los logs como `otp_send_failed`.
 
 ### ClickSend (SMS)
 En *Gestionar credenciales* de ClickSend están el *Username* y la *API Key*. En Render define `OTP_MODE=clicksend`, `CLICKSEND_USERNAME` y `CLICKSEND_API_KEY` (y `CLICKSEND_SENDER` solo si tienes un remitente aprobado; vacío usa el número compartido de ClickSend). Si una clave se muestra en un chat o captura, regenérala.

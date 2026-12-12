@@ -21,9 +21,11 @@ services:
         generateValue: true
       - key: DATABASE_URL
         sync: false
-      # Códigos de acceso por celular. Proveedor: infobip (por defecto), clicksend o twilio.
+      # Códigos de acceso por celular. Proveedor: inalambria (Colombia, por defecto), infobip, clicksend o twilio.
       - key: OTP_MODE
-        value: infobip
+        value: inalambria
+      - key: INALAMBRIA_API_KEY
+        sync: false
       - key: CLICKSEND_USERNAME
         sync: false
       - key: CLICKSEND_API_KEY

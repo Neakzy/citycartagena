@@ -9,6 +9,18 @@ import { audit, log } from '../lib/audit.js';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Celular colombiano (10 dígitos que empiezan por 3, con o sin 57) o número internacional de 8–15 dígitos. */
+/** Envía el código por SMS con Inalambria Express (API REST, token Bearer). Proveedor colombiano. */
+async function sendInalambria({ key }, phone, code) {
+  const res = await fetch('https://api.inalambria.express/v1/messages/send', {
+    method: 'POST', signal: AbortSignal.timeout(15_000),
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ content: `CityCartagena: tu código es ${code}. Vence en 10 minutos. No lo compartas.`, recipients: [`+${phone}`], async: false }),
+  });
+  if (!res.ok) throw new Error(`inalambria ${res.status}: ${(await res.text().catch(() => '')).slice(0, 200)}`);
+  const j = await res.json().catch(() => ({}));
+  if (j?.ok === false || j?.status === 'rejected') throw new Error(`inalambria rechazó el mensaje (${j?.status || 'ok=false'})`);
+}
+
 /** Envía el código por SMS con ClickSend (API REST v3, autenticación básica usuario + API key). */
 async function sendClickSend({ username, key, sender }, phone, code) {
   const msg = { to: `+${phone}`, body: `CityCartagena: tu código es ${code}. Vence en 10 minutos. No lo compartas.` };
@@ -130,16 +142,17 @@ export function register(router) {
     if (!phone) throw badRequest('Escribe tu celular con 10 dígitos (por ejemplo 3001234567).', { phone: 'Celular inválido.' });
     rate(ctx, `otp-phone:${phone}`, 4, 10 * 60_000);
     const mode = ctx.config.otpMode;
-    if (!['demo', 'twilio', 'infobip', 'clicksend'].includes(mode)) throw new HttpError(501, 'El envío de códigos aún no está configurado.');
+    if (!['demo', 'twilio', 'infobip', 'clicksend', 'inalambria'].includes(mode)) throw new HttpError(501, 'El envío de códigos aún no está configurado.');
     const ib = ctx.config.infobip;
     const cs = ctx.config.clicksend;
-    const configured = mode === 'clicksend' ? !!(cs.username && cs.key) : mode === 'infobip' ? !!(ib.key && ib.baseUrl) : mode === 'twilio' ? !!(ctx.config.twilio.sid && ctx.config.twilio.token && ctx.config.twilio.from) : true;
+    const ia = ctx.config.inalambria;
+    const configured = mode === 'inalambria' ? !!ia.key : mode === 'clicksend' ? !!(cs.username && cs.key) : mode === 'infobip' ? !!(ib.key && ib.baseUrl) : mode === 'twilio' ? !!(ctx.config.twilio.sid && ctx.config.twilio.token && ctx.config.twilio.from) : true;
     if (!configured) throw new HttpError(503, 'El envío de códigos no está disponible en este momento. Intenta más tarde.');
     const code = String(crypto.randomInt(100000, 1000000));
     await ctx.db.run("UPDATE otp_codes SET consumed_at = ? WHERE phone = ? AND consumed_at IS NULL", new Date().toISOString(), phone);
     await ctx.db.run('INSERT INTO otp_codes (phone, code_hash, expires_at) VALUES (?,?,?)', phone, otpHash(phone, code), new Date(Date.now() + 10 * 60_000).toISOString());
     if (mode !== 'demo') {
-      try { await (mode === 'clicksend' ? sendClickSend(cs, phone, code) : mode === 'infobip' ? sendInfobip(ib, phone, code) : sendOtp(ctx.config.twilio, phone, code)); } catch (e) {
+      try { await (mode === 'inalambria' ? sendInalambria(ia, phone, code) : mode === 'clicksend' ? sendClickSend(cs, phone, code) : mode === 'infobip' ? sendInfobip(ib, phone, code) : sendOtp(ctx.config.twilio, phone, code)); } catch (e) {
         // Queda en los registros del servidor (Render → Logs) el motivo que devolvió el proveedor. Nunca incluye claves ni el código.
         log('warn', 'otp_send_failed', { provider: mode, phone_tail: phone.slice(-4), reason: String(e?.message || e).slice(0, 300) });
         await ctx.db.run('UPDATE otp_codes SET consumed_at = ? WHERE phone = ? AND consumed_at IS NULL', new Date().toISOString(), phone);

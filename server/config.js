@@ -38,8 +38,9 @@ export function loadConfig(overrides = {}) {
     pgliteDir: env.PGLITE_DIR === 'memory://' ? 'memory://' : path.resolve(ROOT, env.PGLITE_DIR || './data/pglite'),
     trustProxy: env.TRUST_PROXY === 'true',
     publicBaseUrl: (env.PUBLIC_BASE_URL || env.RENDER_EXTERNAL_URL || '').replace(/\/$/, ''),
-    // 'clicksend', 'infobip' o 'twilio' envían el código por SMS/WhatsApp. 'demo' lo muestra en pantalla: solo para desarrollo y pruebas.
+    // 'inalambria', 'clicksend', 'infobip' o 'twilio' envían el código por SMS/WhatsApp. 'demo' lo muestra en pantalla: solo para desarrollo y pruebas.
     otpMode: env.OTP_MODE || (isProd ? 'infobip' : 'demo'),
+    inalambria: { key: env.INALAMBRIA_API_KEY || '' },
     clicksend: { username: env.CLICKSEND_USERNAME || '', key: env.CLICKSEND_API_KEY || '', sender: env.CLICKSEND_SENDER || '' },
     infobip: { key: env.INFOBIP_API_KEY || '', baseUrl: (env.INFOBIP_BASE_URL || '').replace(/^https?:\/\//, '').replace(/\/.*$/, ''), sender: env.INFOBIP_SENDER || '' },
     twilio: { sid: env.TWILIO_ACCOUNT_SID || '', token: env.TWILIO_AUTH_TOKEN || '', from: env.TWILIO_FROM || '' },

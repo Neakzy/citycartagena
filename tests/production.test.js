@@ -116,3 +116,33 @@ test('modo clicksend: sin credenciales 503; con ellas envía el SMS con autentic
     assert.equal((await t.client().post('/api/auth/otp/request', { phone: '3001112244' })).status, 502);
   } finally { globalThis.fetch = realFetch; await t.close(); }
 });
+
+test('modo inalambria: sin clave 503; con clave envía por Bearer a +57 y no expone el código', async () => {
+  const sin = await startApp({ otpMode: 'inalambria', inalambria: { key: '' } });
+  try {
+    const r = await sin.client().post('/api/auth/otp/request', { phone: '3001112233' });
+    assert.equal(r.status, 503);
+    assert.equal(r.data.demo_code, undefined);
+  } finally { await sin.close(); }
+
+  const t = await startApp({ otpMode: 'inalambria', inalambria: { key: 'sk_test_abc' } });
+  const realFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, opts) => {
+    if (String(url).startsWith('https://api.inalambria.express/')) { calls.push({ url: String(url), opts }); return new Response(JSON.stringify({ ok: true, consumptionId: 'x', amount: 1, messages: 1 }), { status: 200 }); }
+    return realFetch(url, opts);
+  };
+  try {
+    const r = await t.client().post('/api/auth/otp/request', { phone: '3001112233' });
+    assert.equal(r.status, 200);
+    assert.equal(r.data.demo_code, undefined);
+    assert.equal(calls[0].url, 'https://api.inalambria.express/v1/messages/send');
+    assert.equal(calls[0].opts.headers.Authorization, 'Bearer sk_test_abc');
+    const body = JSON.parse(calls[0].opts.body);
+    assert.deepEqual(body.recipients, ['+573001112233']);
+    assert.equal(body.async, false);
+    // sin saldo (402) → error claro para el vendedor
+    globalThis.fetch = async (url, opts) => (String(url).startsWith('https://api.inalambria.express/') ? new Response('{"message":"Insufficient balance"}', { status: 402 }) : realFetch(url, opts));
+    assert.equal((await t.client().post('/api/auth/otp/request', { phone: '3001112244' })).status, 502);
+  } finally { globalThis.fetch = realFetch; await t.close(); }
+});
